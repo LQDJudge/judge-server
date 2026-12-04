@@ -383,6 +383,7 @@ class BaseExecutor(metaclass=ExecutorMeta):
             time=kwargs.get('time', 0),
             memory=kwargs.get('memory', 0),
             wall_time=kwargs.get('wall_time'),
+            use_cpu_time=kwargs.get('use_cpu_time', False),
             stdin=stdin if stdin is not None else kwargs.get('stdin'),
             stdout=stdout if stdout is not None else kwargs.get('stdout'),
             stderr=kwargs.get('stderr'),

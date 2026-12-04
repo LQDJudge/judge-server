@@ -1,0 +1,8 @@
+communication:
+  type: cms
+  manager:
+    files: manager.cpp
+    lang: CPP20
+test_cases:
+  - in: 01.in
+    points: 1

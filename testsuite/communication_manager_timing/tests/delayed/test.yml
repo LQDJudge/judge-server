@@ -1,0 +1,5 @@
+source: delayed.cpp
+language: CPP20
+time: 0.2
+memory: 65536
+expect: AC

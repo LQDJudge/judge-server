@@ -121,6 +121,7 @@ class TracedPopen(Process):
         personality: int = 0,
         cwd: bytes = b'',
         wall_time: Optional[float] = None,
+        use_cpu_time: bool = False,
         cpu_affinity: Optional[List[int]] = None,
     ) -> None:
         self._executable = executable
@@ -136,6 +137,7 @@ class TracedPopen(Process):
             if val is not None
         ]
         self._time = time
+        self._use_cpu_time = use_cpu_time
         self._wall_time = time * 3 if wall_time is None else wall_time
         self._cpu_time = time + 5 if time else 0
         self._memory = memory
@@ -369,11 +371,15 @@ class TracedPopen(Process):
         # TODO(tbrindus): this code should be the same as [self.returncode], so it shouldn't be duplicated
         code = self._monitor()
 
-        if self._time and self.execution_time > self._time:
+        if self._time and self._time_used > self._time:
             self._is_tle = True
         self._died.set()
 
         return code
+
+    @property
+    def _time_used(self) -> float:
+        return self.cpu_time if self._use_cpu_time else self.execution_time
 
     def _shocker_thread(self) -> None:
         # On Linux, ignored signals still cause a notification under ptrace.
@@ -386,10 +392,10 @@ class TracedPopen(Process):
         self._spawned_or_errored.wait()
 
         while not self._died.wait(1):
-            if self.execution_time > self._time or self.wall_clock_time > self._wall_time:
+            if self._time_used > self._time or self.wall_clock_time > self._wall_time:
                 log.warning('Shocker activated and killed %d', self.pid)
-                self.kill()
                 self._is_tle = True
+                self.kill()
                 break
             try:
                 os.killpg(self.pid, wake_signal)

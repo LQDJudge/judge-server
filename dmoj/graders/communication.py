@@ -105,6 +105,10 @@ class CommunicationGrader(StandardGrader):
             result.result_flag |= Result.TLE
 
     def check_result(self, case: TestCase, result: Result) -> CheckerOutput:
+        if self._communication_cpu_tle:
+            # The watchdog kills the manager along with the users.
+            return False
+
         # Preserve manager failures even when they cause contestant EOF/RTE.
         if self.contrib_type == 'cms' and self._manager_proc.returncode:
             parse_helper_file_error(self._manager_proc, self._manager_binary, 'manager', self._manager_stderr,
@@ -270,10 +274,15 @@ class CommunicationGrader(StandardGrader):
             self._manager_memory_limit = self.handler_data.manager.memory_limit or env['generator_memory_limit']
             user_execution_time_limit = self._manager_time_limit
             user_wall_time_limit = case.config.wall_time_factor * (self.problem.time_limit + 1.0)
+            # The manager may wait on every user process in turn. Allow each process
+            # its own wall-time budget plus time for the sandbox to report its timeout.
+            manager_wall_time_limit = max(3 * self._manager_time_limit, self.num_processes * user_wall_time_limit) + 2
 
             self._current_proc = self._manager_proc = manager_proc = self._manager_binary.launch(
                 *manager_args,
                 time=self._manager_time_limit,
+                wall_time=manager_wall_time_limit,
+                use_cpu_time=True,
                 memory=self._manager_memory_limit,
                 stdin=input_file or subprocess.PIPE,
                 stdout=subprocess.PIPE,
@@ -296,6 +305,7 @@ class CommunicationGrader(StandardGrader):
                         stdout=stdout_fd,
                         stderr=subprocess.PIPE,
                         wall_time=user_wall_time_limit,
+                        use_cpu_time=True,
                     )
                 finally:
                     # Close file descriptors passed to the process
