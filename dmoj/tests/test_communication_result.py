@@ -11,6 +11,7 @@ class CommunicationResultTests(unittest.TestCase):
     def setUp(self):
         self.grader = CommunicationGrader.__new__(CommunicationGrader)
         self.grader.contrib_type = 'cms'
+        self.grader._communication_cpu_tle = False
         self.grader._manager_proc = SimpleNamespace(returncode=0)
         self.grader._manager_binary = object()
         self.grader._manager_stderr = b''
