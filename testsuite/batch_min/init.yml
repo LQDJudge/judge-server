@@ -16,9 +16,8 @@ test_cases:
     - {out: a.out, points: 1}
     points: 1
     score_type: min
-  # min batch, 2 cases WA+AC → min(0,1)=0 → batch=0pt.
-  # But each case keeps its own score: case1=0 (WA), case2=0.5 (AC, 0.5 of 1pt).
-  # This tests that the judge yields individual scores, not min-adjusted uniform values.
+  # With output "a", WA skips the second case. With "b", the first
+  # case keeps its 0.5 points even though the second WA zeros the batch.
   - batched:
     - {out: b.out, points: 1}
     - {out: a.out, points: 1}
