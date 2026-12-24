@@ -21,7 +21,9 @@ Tests cover:
 import unittest
 from unittest import mock
 
-from dmoj.config import InvalidInitException
+from dmoj.config import ConfigNode, InvalidInitException
+from dmoj.judge import IPC, JudgeWorker, Submission
+from dmoj.problem import BatchedTestCase, TestCase
 from dmoj.result import Result
 
 
@@ -29,35 +31,30 @@ class TestBatchScoringConfig(unittest.TestCase):
     """BatchedTestCase reads score_type from init.yml config."""
 
     def _make_config(self, extra=None):
-        from dmoj.config import ConfigNode
         data = {'points': 10, 'batched': [], 'dependencies': []}
         if extra:
             data.update(extra)
         return ConfigNode(data, defaults={})
 
     def test_default_score_type_is_sum(self):
-        from dmoj.problem import BatchedTestCase
         config = self._make_config()
         mock_problem = mock.MagicMock()
         batch = BatchedTestCase(1, config, mock_problem, [])
         self.assertEqual(batch.score_type, 'sum')
 
     def test_min_score_type_parsed(self):
-        from dmoj.problem import BatchedTestCase
         config = self._make_config({'score_type': 'min'})
         mock_problem = mock.MagicMock()
         batch = BatchedTestCase(1, config, mock_problem, [])
         self.assertEqual(batch.score_type, 'min')
 
     def test_sum_explicit_parsed(self):
-        from dmoj.problem import BatchedTestCase
         config = self._make_config({'score_type': 'sum'})
         mock_problem = mock.MagicMock()
         batch = BatchedTestCase(1, config, mock_problem, [])
         self.assertEqual(batch.score_type, 'sum')
 
     def test_invalid_score_type_raises(self):
-        from dmoj.problem import BatchedTestCase
         config = self._make_config({'score_type': 'invalid'})
         mock_problem = mock.MagicMock()
         with self.assertRaises(InvalidInitException):
@@ -293,88 +290,83 @@ class TestMinBatchShortCircuit(unittest.TestCase):
         self.assertFalse(min_batch_short_circuit)
 
 
-class TestJudgeLoopShortCircuit(unittest.TestCase):
-    """
-    Higher-fidelity test: drive the actual _grade_cases generator with mocks
-    to verify the min-mode short-circuit fires end-to-end.
-    """
+class TestBatchStreaming(unittest.TestCase):
+    def setUp(self):
+        patcher = mock.patch('dmoj.judge.Problem')
+        problem = patcher.start().return_value
+        self.addCleanup(patcher.stop)
+        problem.run_pretests_only = False
+        self.grader = problem.grader_class.return_value
+        self.grader.binary.warning = None
+        self.grader.grade.side_effect = lambda case: Result(case, points=case.points)
+        self.problem = problem
+        self.batches = []
+        problem.cases.return_value = self.batches
+        # Exercise the real generator synchronously without spawning a process.
+        self.worker = JudgeWorker.__new__(JudgeWorker)
+        self.worker.submission = Submission(1, 'test', None, 'PY3', '', 2, 65536, True, {})
+        self.worker._abort_requested = False
 
-    def _make_case(self, points, in_file='in', out_file='out'):
-        case = mock.MagicMock()
-        case.points = points
-        case.config = {'in': in_file, 'out': out_file}
-        case.dependencies = []
-        return case
-
-    def _run_min_batch(self, grader_results, case_points_list):
-        """
-        Run one min batch through the relevant inner-loop logic and return the
-        sequence of (is_graded, result_flag, points) per case.
-
-        grader_results: list of (result_flag, points) the grader would return,
-            in order. The grader is only called for non-SC'd cases — extras are
-            never consumed.
-        case_points_list: max points per case.
-        """
-        # Re-implement the inner loop faithfully to what dmoj/judge.py:591+ does
-        # for a single min batch. We deliberately mirror the structure so any
-        # regression in that loop will diverge from this reference.
-        is_min_batch = True
-        min_batch_short_circuit = False
-        is_short_circuiting = False
-        grader_iter = iter(grader_results)
-        out = []
-
-        cases = [self._make_case(p) for p in case_points_list]
-        for case in cases:
-            if (is_short_circuiting and not is_min_batch) or min_batch_short_circuit:
-                result = mock.MagicMock()
-                result.result_flag = Result.SC
-                result.points = 0.0
-                out.append((False, result.result_flag, result.points))
-                continue
-            flag, pts = next(grader_iter)
-            result = mock.MagicMock()
-            result.result_flag = flag
-            result.points = pts
-            if result.result_flag & Result.WA:
-                is_short_circuiting |= not case.points
-                if is_min_batch and not result.points:
-                    min_batch_short_circuit = True
-            out.append((True, result.result_flag, result.points))
-        # Verify we didn't consume more grader results than expected.
-        remaining = list(grader_iter)
-        return out, remaining
-
-    def test_grader_not_called_after_zero_wa(self):
-        # 4-case batch, case 2 fails with 0 → grader should be called for
-        # cases 1 and 2 only (2 entries), and cases 3,4 must not consume
-        # further grader results.
-        outcomes, leftover = self._run_min_batch(
-            grader_results=[
-                (Result.AC, 5.0),
-                (Result.WA, 0.0),
-                # If short-circuit fails, these would be consumed:
-                (Result.AC, 999.0),
-                (Result.AC, 999.0),
-            ],
-            case_points_list=[5.0, 5.0, 5.0, 5.0],
+    def add_batch(self, mode, size, dependencies=()):
+        number = len(self.batches) + 1
+        config = ConfigNode({'points': size, 'dependencies': dependencies, 'score_type': mode})
+        case_config = ConfigNode(
+            {'points': 1, 'in': None, 'out': None, 'output_prefix_length': 32, 'binary_data': False}
         )
-        # Cases 3 and 4 were SC'd, so the two extra grader results are unused.
-        self.assertEqual(len(leftover), 2)
-        self.assertEqual([g for g, _, _ in outcomes], [True, True, False, False])
+        cases = [TestCase(i, number, case_config, self.problem) for i in range(size)]
+        self.batches.append(BatchedTestCase(number, config, self.problem, cases))
 
-    def test_no_short_circuit_keeps_calling_grader(self):
-        outcomes, leftover = self._run_min_batch(
-            grader_results=[
-                (Result.AC, 5.0),
-                (Result.WA, 2.5),  # partial credit, NOT a short-circuit trigger
-                (Result.AC, 5.0),
-            ],
-            case_points_list=[5.0, 5.0, 5.0],
-        )
-        self.assertEqual(leftover, [])
-        self.assertEqual([g for g, _, _ in outcomes], [True, True, True])
+    def test_each_result_precedes_grading_the_next_case(self):
+        self.add_batch('min', 300)
+        self.add_batch('sum', 2)
+        events = self.worker._grade_cases()
+        self.assertEqual(next(events), (IPC.GRADING_BEGIN, (False,)))
+        position = 0
+        for batch, size in [(1, 300), (2, 2)]:
+            self.assertEqual(next(events), (IPC.BATCH_BEGIN, (batch,)))
+            for _ in range(size):
+                position += 1
+                event, (batch_id, case_id, result) = next(events)
+                self.assertEqual((event, batch_id, case_id), (IPC.RESULT, batch, position))
+                self.assertEqual(self.grader.grade.call_count, position)
+                self.assertEqual(result.points, 1)
+            self.assertEqual(next(events), (IPC.BATCH_END, (batch,)))
+        self.assertEqual(list(events), [(IPC.GRADING_END, ())])
+
+    def test_partial_min_preserves_case_scores_and_allows_dependency(self):
+        self.add_batch('min', 3)
+        self.add_batch('sum', 1, dependencies=[1])
+        scores = iter([1, 0.25, 0.75, 1])
+
+        def grade(case):
+            points = next(scores)
+            return Result(case, Result.AC if points == 1 else Result.WA, points=points)
+
+        self.grader.grade.side_effect = grade
+        results = [data[2] for event, data in self.worker._grade_cases() if event == IPC.RESULT]
+        self.assertEqual([r.points for r in results], [1, 0.25, 0.75, 1])
+        self.assertEqual(self.grader.grade.call_count, 4)
+
+    def test_zero_weight_case_blocks_dependency_even_with_later_ac(self):
+        self.add_batch('min', 2)
+        self.batches[0].batched_cases[0].points = 0
+        self.add_batch('sum', 1, dependencies=[1])
+        results = [data[2] for event, data in self.worker._grade_cases() if event == IPC.RESULT]
+        self.assertEqual([r.points for r in results], [0, 2, 0])
+        self.assertEqual([r.result_flag for r in results], [Result.AC, Result.AC, Result.SC])
+
+    def test_zero_wa_skips_remaining_cases_and_blocks_dependency(self):
+        self.add_batch('min', 3)
+        self.add_batch('sum', 1, dependencies=[1])
+        self.add_batch('min', 1)
+
+        def grade(case):
+            return Result(case, Result.WA) if case.position == 1 else Result(case, points=1)
+
+        self.grader.grade.side_effect = grade
+        results = [data[2] for event, data in self.worker._grade_cases() if event == IPC.RESULT]
+        self.assertEqual([r.result_flag for r in results], [Result.AC, Result.WA, Result.SC, Result.SC, Result.AC])
+        self.assertEqual(self.grader.grade.call_count, 3)
 
 
 if __name__ == '__main__':

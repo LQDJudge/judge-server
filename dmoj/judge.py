@@ -715,14 +715,8 @@ class JudgeWorker:
                 # only if this batch's own dependencies failed.
                 is_short_circuiting = passed_batches & dependencies != dependencies
 
-            # "min" runs all cases and scores = min(case_fractions) × batch_pts.
-            # "sum" (default) uses existing per-case rescaled points and short-circuit.
-            score_type = batch_score_types.get(batch_number, 'sum') if batch_number else 'sum'
-            is_min_batch = score_type == 'min'
-
-            # For min batches: buffer (case_number, result, case.points) so we can
-            # adjust result.points after seeing all cases.
-            min_batch_buffer: List[tuple] = []
+            is_min_batch = batch_number is not None and batch_score_types[batch_number] == 'min'
+            min_fraction = 1.0
 
             # Once any case in a min batch earns fraction 0, min is locked at 0
             # for the whole batch, so there's no point grading the rest.
@@ -767,25 +761,15 @@ class JudgeWorker:
                 result.proc_output = utf8bytes(result.output)
 
                 if is_min_batch:
-                    # Buffer for post-processing; don't yield yet.
-                    min_batch_buffer.append((case_number, result, case.points))
-                else:
-                    yield IPC.RESULT, (batch_number, case_number, result)
+                    fraction = result.points / case.points if case.points else 0.0
+                    min_fraction = min(min_fraction, fraction)
+
+                # The site scores the batch. Stream each original result so the
+                # worker watchdog sees progress even during long min batches.
+                yield IPC.RESULT, (batch_number, case_number, result)
 
             if batch_number:
-                if is_min_batch and min_batch_buffer:
-                    # Yield each case with its original per-case checker score so
-                    # the controller can display individual results. The controller
-                    # is responsible for computing the batch total as
-                    # min(fractions) × batch_pts rather than summing case points.
-                    fractions = [
-                        r.points / cp if cp else 0.0
-                        for _, r, cp in min_batch_buffer
-                    ]
-                    min_fraction = min(fractions) if fractions else 0.0
-                    for cn, r, cp in min_batch_buffer:
-                        # r.points keeps the individual checker score (not min-adjusted)
-                        yield IPC.RESULT, (batch_number, cn, r)
+                if is_min_batch:
                     if min_fraction > 0:
                         passed_batches.add(batch_number)
                 else:
