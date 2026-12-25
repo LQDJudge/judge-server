@@ -1,0 +1,36 @@
+name: Judge tests
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: judge-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    name: Judge unit tests / Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Build native extensions and install test dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libseccomp-dev
+          python -m pip install -e '.[test]'
+      - name: Run the judge unit suite
+        run: python -m unittest discover -s dmoj/tests -v
