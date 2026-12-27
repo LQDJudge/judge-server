@@ -1,5 +1,10 @@
 name: build
-on: [push, pull_request]
+on:
+  pull_request:
+  push:
+    branches: [master]
+    tags: ['**']
+  workflow_dispatch:
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -60,6 +65,7 @@ jobs:
   amd64:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         python-version: [ '3.7', '3.8', '3.9', '3.10', '3.11', '3.12', '3.13' ]
     steps:
@@ -67,8 +73,11 @@ jobs:
       - name: Download docker image
         run: docker pull vnoj/runtimes-tier3
       - name: Install python
+        env:
+          # This release includes all seven Python versions in the matrix.
+          RUNTIME_RELEASE: release-e53d09b27946f0ed8bb81ab91daf1fb5cbadbcee
         run: |
-          curl -L "https://github.com/VNOI-Admin/runtimes-python/releases/latest/download/python${{ matrix.python-version }}-amd64.tar.gz" |
+          curl -fsSL "https://github.com/VNOI-Admin/runtimes-python/releases/download/$RUNTIME_RELEASE/python${{ matrix.python-version }}-amd64.tar.gz" |
           tar -xz
       - name: Create docker scripts
         run: |
@@ -77,6 +86,12 @@ jobs:
           export PYTHONUNBUFFERED=1
           export LANG=C.UTF-8
           export PYTHONIOENCODING=utf8
+
+          # Older Python headers include crypt.h, absent from the runtime image.
+          if [ ! -f /usr/include/crypt.h ]; then
+            apt-get update -qq
+            apt-get install -y --no-install-recommends libcrypt-dev
+          fi
 
           cd /code
           export PYTHON="/code/python${{ matrix.python-version }}/bin/python${{ matrix.python-version }}"
