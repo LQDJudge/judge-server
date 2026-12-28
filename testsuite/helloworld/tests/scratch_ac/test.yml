@@ -1,7 +1,8 @@
 language: SCRATCH
 time: 2
 memory: 262144
-source: link.txt
+source: hello.sb3
+serve_source: true
 expect: AC
 meta:
   file-only: True

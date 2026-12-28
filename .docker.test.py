@@ -10,6 +10,7 @@ from dmoj.citest import ci_test
 from dmoj.executors import get_available
 from dmoj.executors.SCAT import Executor as ScatExecutor
 from dmoj.executors.SCRATCH import Executor as ScratchExecutor
+from dmoj.utils.fixture_server import serve_fixture
 
 arch = platform.machine()
 ALLOW_FAIL = {'DART', 'GASARM', 'ICK', 'SBCL', 'SCALA', 'SWIFT'}
@@ -50,7 +51,8 @@ def main():
     print('Testing executors...')
 
     signature_runtimes = {'CPP17', 'JAVA8', 'PY3', 'GO', 'NODEJS', 'MONOCS', 'KOTLIN', 'RUST', 'PAS'}
-    with tempfile.TemporaryDirectory() as home:
+    with tempfile.TemporaryDirectory() as home, serve_fixture(Path('asset/scratch_test_program.sb3')) as url:
+        ScratchExecutor.test_program = url
         overrides = {'SCAT': configure_scratch(Path(home))}
         ci_test(EXECUTORS, overrides, ALLOW_FAIL, required=signature_runtimes | {'SCAT', 'SCRATCH', 'PYPY', 'PYPY3'})
 

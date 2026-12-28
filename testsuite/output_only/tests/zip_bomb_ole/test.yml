@@ -1,5 +1,6 @@
 language: OUTPUT
 time: 2
 memory: 65536
-source: link.txt
+source: zip_bomb.zip
+serve_source: true
 expect: OLE

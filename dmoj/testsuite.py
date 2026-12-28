@@ -3,6 +3,7 @@ import os
 import platform
 import sys
 import traceback
+from pathlib import Path
 from typing import cast
 
 import yaml
@@ -12,6 +13,7 @@ from dmoj.judge import Judge, Submission
 from dmoj.judgeenv import get_problem_root, get_supported_problems
 from dmoj.packet import PacketManager
 from dmoj.utils.ansi import ansi_style, print_ansi
+from dmoj.utils.fixture_server import serve_fixture
 
 machine = platform.machine()
 arch = {
@@ -285,9 +287,12 @@ class Tester:
         if 'arch' in config and arch not in config['arch']:
             return self._skip('No usable test config')
 
+        if config.get('serve_source'):
+            with serve_fixture(Path(case_dir) / config['source']) as url:
+                return self._run_test_case(problem, case_dir, config, source_url=url)
         return self._run_test_case(problem, case_dir, config)
 
-    def _run_test_case(self, problem, case_dir, config):
+    def _run_test_case(self, problem, case_dir, config, source_url=None):
         if 'skip' in config and config['skip']:
             return self._skip('Unsupported on current platform')
 
@@ -303,7 +308,9 @@ class Tester:
         time = config['time']
         memory = config['memory']
         meta = config.get('meta', {})
-        if isinstance(config['source'], str):
+        if source_url is not None:
+            sources = [source_url]
+        elif isinstance(config['source'], str):
             with open(os.path.join(case_dir, config['source'])) as f:
                 sources = [f.read()]
         else:

@@ -1,5 +1,6 @@
 language: OUTPUT
 time: 2
 memory: 65536
-source: link.txt
+source: ../../../output_only/tests/zip_bomb_ce/zipbomb_ce.zip
+serve_source: true
 expect: WA
