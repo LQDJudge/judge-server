@@ -1,0 +1,5 @@
+language: NODEJS
+time: 4
+memory: 262144
+source: sigtest.js
+expect: AC

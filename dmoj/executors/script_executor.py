@@ -32,6 +32,7 @@ class ScriptExecutor(BaseExecutor):
     def create_files(self, problem_id: str, source_code: bytes) -> None:
         with open(self._code, 'wb') as fo:
             fo.write(utf8bytes(source_code))
+        self.write_auxiliary_files()
 
     def get_cmdline(self, **kwargs) -> List[str]:
         command = self.get_command()

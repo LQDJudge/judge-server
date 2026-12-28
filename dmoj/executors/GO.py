@@ -54,6 +54,15 @@ func main() {
         command = self.get_command()
         assert command is not None
         assert self._code is not None
+        if self.bundle:
+            return [
+                command,
+                'build',
+                '-o',
+                self.get_compiled_file(),
+                self._code,
+                *(self._file(name) for name in self.bundle.auxiliary),
+            ]
         return [command, 'build', self._code]
 
     @classmethod

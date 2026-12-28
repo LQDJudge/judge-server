@@ -7,6 +7,20 @@ communication:
     header: header.h
     java:
       entry: stub.java
+    go:
+      entry: stub.go
+    javascript:
+      entry: stub.js
+    csharp:
+      entry: stub.cs
+    kotlin:
+      entry: stub.kt
+    rust:
+      entry: stub.rs
+    pascal:
+      entry: stub.pas
+    python:
+      entry: stub.py
   num_processes: 2
 test_cases:
   - in: 1.in

@@ -17,6 +17,7 @@ from dmoj.cptbox.utils import MmapableIO
 from dmoj.error import InternalError
 from dmoj.judgeenv import env, skip_self_test
 from dmoj.result import Result
+from dmoj.source_bundle import SourceBundle
 from dmoj.utils import setbufsize_path
 from dmoj.utils.ansi import print_ansi
 from dmoj.utils.error import print_protection_fault
@@ -142,12 +143,16 @@ class BaseExecutor(metaclass=ExecutorMeta):
         dest_dir: Optional[str] = None,
         hints: Optional[List[str]] = None,
         unbuffered: bool = False,
+        bundle: Optional[SourceBundle] = None,
         **kwargs,
     ) -> None:
         self._tempdir = dest_dir or env.tempdir
         self._dir = None
         self.problem = problem_id
         self.source = source_code
+        self.bundle = bundle
+        if bundle is not None:
+            self.source_filename_format = bundle.entrypoint
         self.storage_namespace = '' if storage_namespace is None else storage_namespace
         self._hints = hints or []
         self.unbuffered = unbuffered
@@ -157,6 +162,12 @@ class BaseExecutor(metaclass=ExecutorMeta):
             if not hasattr(self, arg):
                 raise TypeError(f'Unexpected keyword argument: {arg}')
             setattr(self, arg, value)
+
+    def write_auxiliary_files(self, *directory: str) -> None:
+        if self.bundle:
+            for name, source in self.bundle.auxiliary.items():
+                with open(self._file(*directory, name), 'xb') as f:
+                    f.write(source)
 
     def cleanup(self) -> None:
         if not hasattr(self, '_dir'):

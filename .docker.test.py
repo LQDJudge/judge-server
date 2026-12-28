@@ -26,7 +26,8 @@ def main():
 
     print('Testing executors...')
 
-    ci_test(EXECUTORS, OVERRIDES, ALLOW_FAIL)
+    signature_runtimes = {'CPP17', 'JAVA8', 'PY3', 'GO', 'NODEJS', 'MONOCS', 'KOTLIN', 'RUST', 'PAS'}
+    ci_test(EXECUTORS, OVERRIDES, ALLOW_FAIL, required=signature_runtimes)
 
 
 if __name__ == '__main__':

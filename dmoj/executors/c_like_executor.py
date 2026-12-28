@@ -37,6 +37,8 @@ class CLikeExecutor(SingleDigitVersionMixin, CompiledExecutor):
         self.defines = kwargs.pop('defines', [])
 
         super().__init__(problem_id, source_code, **kwargs)
+        if self.bundle:
+            self.source_dict = {self.bundle.entrypoint: self.source, **self.bundle.auxiliary}
 
     def create_files(self, problem_id: str, source_code: bytes, *args, **kwargs) -> None:
         self.source_paths = []
@@ -45,7 +47,8 @@ class CLikeExecutor(SingleDigitVersionMixin, CompiledExecutor):
                 name += '.' + self.ext
             with open(self._file(name), 'wb') as fo:
                 fo.write(utf8bytes(source))
-            self.source_paths.append(name)
+            if not self.bundle or name.endswith('.' + self.ext):
+                self.source_paths.append(name)
 
     def get_binary_cache_key(self) -> bytes:
         command = self.get_command()

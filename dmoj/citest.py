@@ -12,7 +12,7 @@ from dmoj.testsuite import Tester
 from dmoj.utils.ansi import print_ansi
 
 
-def ci_test(executors_to_test, overrides, allow_fail=frozenset()):
+def ci_test(executors_to_test, overrides, allow_fail=frozenset(), required=frozenset()):
     result = {}
     failed = False
     failed_executors = []
@@ -78,6 +78,13 @@ def ci_test(executors_to_test, overrides, allow_fail=frozenset()):
                     failed = True
                     failed_executors.append(name)
 
+    # Tester normally skips fixtures for missing runtimes. Require the full
+    # signature suite in the Linux runtime image even if autoconfig skipped one.
+    missing = required.difference(executors)
+    if missing:
+        failed = True
+        print_ansi('#ansi[Missing required executors:](red|bold)', ', '.join(sorted(missing)))
+
     print()
     print_ansi('#ansi[Configuration result](green|bold|underline):')
     print(yaml.safe_dump({'runtime': result}, default_flow_style=False).rstrip())
@@ -97,10 +104,11 @@ def ci_test(executors_to_test, overrides, allow_fail=frozenset()):
     tester = Tester()
     fails = tester.test_all()
     print()
-    print('Test complete.')
+    print(f'Test complete. {tester.skipped} skipped.')
     if fails:
-        print_ansi('#ansi[A total of %d case(s) failed](red|bold).' % fails)
+        print_ansi('#ansi[A total of %d problem(s) failed](red|bold).' % len(fails))
+        print('\n'.join(fails))
     else:
-        print_ansi('#ansi[All cases passed.](green|bold)')
-    failed |= fails != 0
+        print_ansi('#ansi[All executed cases passed.](green|bold)')
+    failed |= bool(fails)
     raise SystemExit(int(failed))

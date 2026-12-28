@@ -35,7 +35,8 @@ fun main(args: Array<String>) {
         compiler = self.get_compiler()
         assert compiler is not None
         assert self._code is not None
-        return [compiler, '-include-runtime', '-d', self._jar_name, self._code]
+        sources = list(self.bundle.auxiliary) if self.bundle else []
+        return [compiler, '-include-runtime', '-d', self._jar_name, self._code, *sources]
 
     @classmethod
     def get_versionable_commands(cls) -> List[Tuple[str, str]]:

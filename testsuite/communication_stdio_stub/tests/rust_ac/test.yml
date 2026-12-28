@@ -1,0 +1,5 @@
+language: RUST
+time: 4
+memory: 262144
+source: sigtest.rs
+expect: AC

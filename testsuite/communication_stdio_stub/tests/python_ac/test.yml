@@ -1,0 +1,5 @@
+language: PY3
+time: 4
+memory: 262144
+source: sigtest.py
+expect: AC
