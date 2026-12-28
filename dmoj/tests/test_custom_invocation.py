@@ -132,7 +132,7 @@ class InvocationTransportTests(unittest.TestCase):
             judge.begin_custom_invocation('valid-id', {'command': 'sh'})
             thread.assert_not_called()
         self.assertFalse(judge._grading_lock.locked())
-        self.assertEqual(judge.packet_manager.custom_invocation_result_packet.call_args_list[0].args[0], None)
+        self.assertEqual(judge.packet_manager.custom_invocation_result_packet.call_args_list[0][0][0], None)
 
     def test_packet_routing_and_result_are_separate_from_review_and_scoring(self):
         judge = Mock()

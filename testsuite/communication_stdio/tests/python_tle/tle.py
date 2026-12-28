@@ -1,5 +1,9 @@
 import time
-time.sleep(2)
+
+# Each process fits the 2.5s CPU limit alone. Together they exceed it.
+deadline = time.process_time() + 1.5
+while time.process_time() < deadline:
+    pass
 
 command, data = input().split(' ')
 if command == "ENCODE":

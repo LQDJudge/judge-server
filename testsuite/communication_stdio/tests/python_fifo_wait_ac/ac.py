@@ -2,9 +2,8 @@ import time
 
 command, data = input().split(' ')
 
-# This makes the manager need to wait for 1 sec for
-# each process.
-time.sleep(1)
+# The two phases wait in sequence. Wall time exceeds 2.5s but CPU usage stays small.
+time.sleep(1.5)
 
 if command == "ENCODE":
     print("lets_pretend_this_is_a_ciphertext_" + data)

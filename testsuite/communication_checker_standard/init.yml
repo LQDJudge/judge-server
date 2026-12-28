@@ -1,5 +1,6 @@
 communication:
-  type: cms
+  # The manager writes the answer. The separate checker scores it.
+  type: default
   manager:
     files: manager.cpp
   num_processes: 2

@@ -1,4 +1,4 @@
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from dmoj.executors.base_executor import RuntimeVersionList, VersionTuple
 from dmoj.executors.python_executor import PythonExecutor
@@ -13,6 +13,13 @@ if sys.version_info.major == 2:
     print sys.stdin.read()
 """
     _pypy_versions: List[Tuple[int, ...]]
+
+    def get_env(self) -> Dict[str, str]:
+        env = super().get_env()
+        # PyPy otherwise sizes its initial nursery from the host CPU cache,
+        # which can exceed the sandbox limit on large CI machines.
+        env.setdefault('PYPY_GC_NURSERY', '1M')
+        return env
 
     @classmethod
     def parse_version(cls, command: str, output: str) -> Optional[VersionTuple]:

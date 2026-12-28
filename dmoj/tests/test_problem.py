@@ -129,7 +129,7 @@ class ProblemTest(unittest.TestCase):
         ), mock.patch('dmoj.problem.parse_helper_file_error'):
             case._run_generator('generator.cpp')
 
-        self.assertEqual(executor.launch.call_args.kwargs['time'], 3.5)
+        self.assertEqual(executor.launch.call_args[1]['time'], 3.5)
 
     def test_generator_config_time_limit_overrides_problem_time_limit(self):
         executor = mock.Mock()
@@ -150,7 +150,7 @@ class ProblemTest(unittest.TestCase):
         ), mock.patch('dmoj.problem.parse_helper_file_error'):
             case._run_generator(generator)
 
-        self.assertEqual(executor.launch.call_args.kwargs['time'], 7)
+        self.assertEqual(executor.launch.call_args[1]['time'], 7)
 
     def tearDown(self):
         self.data_patch.stop()

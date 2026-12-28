@@ -207,7 +207,15 @@ class BaseExecutor(metaclass=ExecutorMeta):
         old_dir = self._dir
         new_dir = tempfile.mkdtemp(dir=self._tempdir)
         try:
-            shutil.copytree(old_dir, new_dir, dirs_exist_ok=True)
+            # Keep the private directory reserved by mkdtemp. Python 3.7
+            # cannot copytree directly into an existing destination.
+            with os.scandir(old_dir) as entries:
+                for entry in entries:
+                    dest = os.path.join(new_dir, entry.name)
+                    if entry.is_dir():
+                        shutil.copytree(entry.path, dest)
+                    else:
+                        shutil.copy2(entry.path, dest)
             clone = copy.copy(self)
             clone._dir = new_dir
         except Exception:

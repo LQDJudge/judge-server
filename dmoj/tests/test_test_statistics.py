@@ -25,13 +25,13 @@ class StatisticsContractTests(unittest.TestCase):
             None,
             [],
             {},
-            request() | {'limits': {}},
-            request() | {'cases': []},
-            request() | {'phase_id': True},
-            request() | {'phase_id': -1},
-            request() | {'problem_code': '../private'},
-            request() | {'helper_source': '\ud800'},
-            request() | {'attempt_token': 'not-a-uuid'},
+            {**request(), 'limits': {}},
+            {**request(), 'cases': []},
+            {**request(), 'phase_id': True},
+            {**request(), 'phase_id': -1},
+            {**request(), 'problem_code': '../private'},
+            {**request(), 'helper_source': '\ud800'},
+            {**request(), 'attempt_token': 'not-a-uuid'},
         ]
         for value in invalid:
             with self.subTest(value=value), self.assertRaises((ValueError, UnicodeError)):
@@ -79,7 +79,7 @@ class StatisticsContractTests(unittest.TestCase):
             judge.begin_test_statistics('one', request())
         worker.assert_not_called()
         self.assertEqual(
-            judge.packet_manager.test_statistics_result_packet.call_args.args[1]['status'], 'infrastructure_error'
+            judge.packet_manager.test_statistics_result_packet.call_args[0][1]['status'], 'infrastructure_error'
         )
 
     def test_cancel_only_matches_current_job(self):
@@ -96,7 +96,7 @@ class StatisticsContractTests(unittest.TestCase):
         job = request()
         with patch('dmoj.judge.run_test_statistics', side_effect=RuntimeError('secret')):
             judge._statistics_thread_main('one', job)
-        result = judge.packet_manager.test_statistics_result_packet.call_args.args[1]
+        result = judge.packet_manager.test_statistics_result_packet.call_args[0][1]
         self.assertEqual(result['attempt_token'], job['attempt_token'])
         self.assertEqual(result['phase_id'], 7)
         self.assertNotIn('secret', json.dumps(result))

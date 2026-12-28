@@ -30,7 +30,7 @@ class Executor(ScriptExecutor):
     address_grace = 1048576
     # test_program = "https://raw.githubusercontent.com/LQDJudge/judge-server/master/asset/scratch_test_program.sb3"
     test_program = ''
-    item_filename: Dict[str, str] = {}
+    item_filename: Dict[str, str]
 
     @classmethod
     def get_command(cls):
@@ -69,8 +69,9 @@ class Executor(ScriptExecutor):
             self.create_files_from_json(source_code)
 
     def create_files_from_json(self, source_code):
-        if not self._home:
-            return
+        if not self.get_command():
+            raise CompileError('Scratch runtime is not configured')
+        self.item_filename = {}
         try:
             source_json = json.loads(utf8bytes(source_code))
             self.dfs_json(source_json)
