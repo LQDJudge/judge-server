@@ -129,9 +129,16 @@ class CommunicationGrader(StandardGrader):
         )
         if result.result_flag:
             return False
-        if parsed.passed and (case.config['checker'] or 'standard') != 'standard':
-            return super().check_result(case, result)
-        return parsed
+        # Exit-code managers can emit an answer for a separate checker.
+        # The site emits both 'standard' and {name: standard}. A CMS manager
+        # instead emits its score, which must not be compared to an answer.
+        checker = case.config['checker']
+        if not parsed.passed or not checker:
+            return parsed
+        name = checker if isinstance(checker, str) else checker['name']
+        if name == 'standard' and (self.contrib_type != 'default' or not case.config['out']):
+            return parsed
+        return super().check_result(case, result)
 
     def _open_user_fifos(self, i: int) -> Tuple[int, int, bool]:
         """Open the (stdin, stdout) FIFO fds for user process ``i``.

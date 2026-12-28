@@ -44,7 +44,8 @@ def main():
     logging.basicConfig(level=logging.INFO)
 
     judgeenv.env['runtime'] = {}
-    judgeenv.env['extra_fs'] = {}
+    # SCAT uses the same bundled Node runtime as SCRATCH in this image.
+    judgeenv.env['extra_fs'] = {'SCAT': [{'exact_file': '/etc/ssl/openssl.cnf'}]}
 
     print('Testing executors...')
 

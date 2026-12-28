@@ -8,3 +8,4 @@ checker:
   name: standard
 test_cases:
   - { in: 1.in, out: 1.out }
+  - { in: 1.in, out: 1.out, checker: standard }
