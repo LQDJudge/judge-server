@@ -2,16 +2,25 @@ from dmoj.checkers.csv_common import aligned_pairs, feedback
 from dmoj.result import CheckerResult
 
 
-def check(process_output: bytes, judge_output: bytes, point_value: float,
-          has_header: bool = True, id_column: str = 'id', label_column: str = 'y',
-          pretest_fraction: float = 1.0,
-          pretests_only: bool = False,
-          **kwargs) -> CheckerResult:
+def check(
+    process_output: bytes,
+    judge_output: bytes,
+    point_value: float,
+    has_header: bool = True,
+    id_column: str = 'id',
+    label_column: str = 'y',
+    pretest_fraction: float = 1.0,
+    pretests_only: bool = False,
+    **kwargs,
+) -> CheckerResult:
     try:
         effective = pretest_fraction if pretests_only else 1.0
         j, s, total, _ = aligned_pairs(
-            judge_output, process_output,
-            has_header=has_header, id_column=id_column, label_column=label_column,
+            judge_output,
+            process_output,
+            has_header=has_header,
+            id_column=id_column,
+            label_column=label_column,
             pretest_fraction=effective,
         )
         if total == 0:

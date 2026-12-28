@@ -20,6 +20,13 @@ process.stdin.on('readable', () => {
 });
 """
 
+    def create_files(self, problem_id: str, source_code: bytes) -> None:
+        super().create_files(problem_id, source_code)
+        # Node 24 looks up package.json in parent directories, outside the
+        # sandbox. End its search in the submission's own working directory.
+        with open(self._file('package.json'), 'xb') as package:
+            package.write(b'{}')
+
     def get_fs(self):
         return super().get_fs() + [ExactFile('/usr/lib/ssl/openssl.cnf')]
 

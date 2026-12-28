@@ -2,7 +2,6 @@ import unittest
 from unittest import mock
 
 from dmoj.graders.standard import StandardGrader
-from dmoj.result import Result
 
 
 class MockProcess:
@@ -79,10 +78,10 @@ class TestGraderRetryLogic(unittest.TestCase):
         grader._launch_process = mock_launch
         grader._interact_with_process = mock_interact
 
-        result = grader.grade(self.mock_case)
+        grader.grade(self.mock_case)
 
-        self.assertEqual(launch_count, 1, "Should only launch once when not TLE")
-        self.assertFalse(process.kill_called, "Should not kill process when not TLE")
+        self.assertEqual(launch_count, 1, 'Should only launch once when not TLE')
+        self.assertFalse(process.kill_called, 'Should not kill process when not TLE')
 
     def test_no_retry_when_tle_but_execution_time_too_high(self):
         """Test that no retry happens when TLE but execution time is not close to limit."""
@@ -105,10 +104,10 @@ class TestGraderRetryLogic(unittest.TestCase):
         grader._launch_process = mock_launch
         grader._interact_with_process = mock_interact
 
-        result = grader.grade(self.mock_case)
+        grader.grade(self.mock_case)
 
-        self.assertEqual(launch_count, 1, "Should only launch once when execution time >= limit + 0.5")
-        self.assertFalse(process.kill_called, "Should not kill process when not retrying")
+        self.assertEqual(launch_count, 1, 'Should only launch once when execution time >= limit + 0.5')
+        self.assertFalse(process.kill_called, 'Should not kill process when not retrying')
 
     def test_retry_when_tle_close_to_limit(self):
         """Test that retry happens when TLE and execution time is close to limit."""
@@ -136,12 +135,12 @@ class TestGraderRetryLogic(unittest.TestCase):
         grader._launch_process = mock_launch
         grader._interact_with_process = mock_interact
 
-        result = grader.grade(self.mock_case)
+        grader.grade(self.mock_case)
 
-        self.assertEqual(launch_count, 3, "Should retry twice then succeed on third attempt")
-        self.assertTrue(processes[0].kill_called, "First TLE process should be killed")
-        self.assertTrue(processes[1].kill_called, "Second TLE process should be killed")
-        self.assertFalse(processes[2].kill_called, "Successful process should not be killed")
+        self.assertEqual(launch_count, 3, 'Should retry twice then succeed on third attempt')
+        self.assertTrue(processes[0].kill_called, 'First TLE process should be killed')
+        self.assertTrue(processes[1].kill_called, 'Second TLE process should be killed')
+        self.assertFalse(processes[2].kill_called, 'Successful process should not be killed')
 
     def test_max_retries_exhausted(self):
         """Test that retry stops after 3 attempts even if still TLE."""
@@ -165,14 +164,14 @@ class TestGraderRetryLogic(unittest.TestCase):
         grader._launch_process = mock_launch
         grader._interact_with_process = mock_interact
 
-        result = grader.grade(self.mock_case)
+        grader.grade(self.mock_case)
 
         # With retry_count=3, all 3 attempts are made and all processes are killed
         # The loop exits when retry_count becomes 0
-        self.assertEqual(launch_count, 3, "Should stop after 3 attempts")
-        self.assertTrue(processes[0].kill_called, "First process should be killed")
-        self.assertTrue(processes[1].kill_called, "Second process should be killed")
-        self.assertTrue(processes[2].kill_called, "Third process should be killed")
+        self.assertEqual(launch_count, 3, 'Should stop after 3 attempts')
+        self.assertTrue(processes[0].kill_called, 'First process should be killed')
+        self.assertTrue(processes[1].kill_called, 'Second process should be killed')
+        self.assertTrue(processes[2].kill_called, 'Third process should be killed')
 
     def test_fresh_input_io_for_each_retry(self):
         """Test that input_data_io() is called for each retry attempt."""
@@ -195,12 +194,10 @@ class TestGraderRetryLogic(unittest.TestCase):
         grader._launch_process = mock_launch
         grader._interact_with_process = mock_interact
 
-        result = grader.grade(self.mock_case)
+        grader.grade(self.mock_case)
 
         # input_data_io should be called once per attempt
-        self.assertEqual(
-            self.mock_case.input_data_io.call_count, 3, "input_data_io should be called for each retry"
-        )
+        self.assertEqual(self.mock_case.input_data_io.call_count, 3, 'input_data_io should be called for each retry')
 
 
 if __name__ == '__main__':

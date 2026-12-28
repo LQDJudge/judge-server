@@ -3,6 +3,7 @@ import os
 import platform
 import sys
 import traceback
+from pathlib import Path
 from typing import cast
 
 import yaml
@@ -12,6 +13,7 @@ from dmoj.judge import Judge, Submission
 from dmoj.judgeenv import get_problem_root, get_supported_problems
 from dmoj.packet import PacketManager
 from dmoj.utils.ansi import ansi_style, print_ansi
+from dmoj.utils.fixture_server import serve_fixture
 
 machine = platform.machine()
 arch = {
@@ -155,6 +157,7 @@ class Tester:
         self.manager.output = self.error_output
         self.judge = Judge(cast(PacketManager, self.manager))
         self.sub_id = 0
+        self.skipped = 0
         self.problem_regex = problem_regex
         self.case_regex = case_regex
 
@@ -209,6 +212,7 @@ class Tester:
                     ansi_style('\tRunning test case #ansi[%s](yellow|bold) for #ansi[%s](cyan|bold)...')
                     % (case, problem)
                 )
+                skipped_before = self.skipped
                 try:
                     case_fails = self.run_test_case(problem, case, case_dir)
                 except Exception:
@@ -216,6 +220,8 @@ class Tester:
                     self.output(ansi_style('\t#ansi[Test case failed with exception:](red|bold)'))
                     self.output(traceback.format_exc())
                 else:
+                    if self.skipped != skipped_before:
+                        continue
                     self.output(
                         ansi_style('\tResult of case #ansi[%s](yellow|bold) for #ansi[%s](cyan|bold): ')
                         % (case, problem)
@@ -258,10 +264,13 @@ class Tester:
         else:
             expected = 'pass' if expect_pass else 'fail'
             actual = 'passed' if ok else 'failed'
-            self.output(ansi_style(
-                '\tValidation: #ansi[Failed](red|bold) (expected %s, but %s)' % (expected, actual)
-            ))
+            self.output(ansi_style('\tValidation: #ansi[Failed](red|bold) (expected %s, but %s)' % (expected, actual)))
             return 1
+
+    def _skip(self, reason: str) -> int:
+        self.skipped += 1
+        self.output(ansi_style(f'\t\t#ansi[Skipped](magenta|bold) - {reason}'))
+        return 0
 
     def run_test_case(self, problem, case, case_dir):
         config = {}
@@ -273,35 +282,35 @@ class Tester:
                 pass
 
         if not config:
-            self.output(ansi_style('\t\t#ansi[Skipped](magenta|bold) - No usable test config'))
-            return 0
+            return self._skip('No usable test config')
 
         if 'arch' in config and arch not in config['arch']:
-            self.output(ansi_style('\t\t#ansi[Skipped](magenta|bold) - No usable test config'))
-            return 0
+            return self._skip('No usable test config')
 
+        if config.get('serve_source'):
+            with serve_fixture(Path(case_dir) / config['source']) as url:
+                return self._run_test_case(problem, case_dir, config, source_url=url)
         return self._run_test_case(problem, case_dir, config)
 
-    def _run_test_case(self, problem, case_dir, config):
+    def _run_test_case(self, problem, case_dir, config, source_url=None):
         if 'skip' in config and config['skip']:
-            self.output(ansi_style('\t\t#ansi[Skipped](magenta|bold) - Unsupported on current platform'))
-            return 0
+            return self._skip('Unsupported on current platform')
 
         language = config['language']
         if language not in all_executors:
-            self.output(ansi_style('\t\t#ansi[Skipped](magenta|bold) - Language not supported'))
-            return 0
+            return self._skip('Language not supported')
 
         if 'required_auxiliary_executors' in config and any(
             executor not in all_executors for executor in config['required_auxiliary_executors']
         ):
-            self.output(ansi_style('\t\t#ansi[Skipped](magenta|bold) - Required executor not supported'))
-            return 0
+            return self._skip('Required executor not supported')
 
         time = config['time']
         memory = config['memory']
         meta = config.get('meta', {})
-        if isinstance(config['source'], str):
+        if source_url is not None:
+            sources = [source_url]
+        elif isinstance(config['source'], str):
             with open(os.path.join(case_dir, config['source'])) as f:
                 sources = [f.read()]
         else:
@@ -402,13 +411,13 @@ def main():
     tester = Tester(judgeenv.problem_regex, judgeenv.case_regex)
     fails = tester.test_all()
     print()
-    print('Test complete.')
+    print(f'Test complete. {tester.skipped} skipped.')
     if fails:
-        print_ansi('#ansi[A total of %d case(s) failed](red|bold).' % len(fails))
+        print_ansi('#ansi[A total of %d problem(s) failed](red|bold).' % len(fails))
         print('\n'.join(fails))
     else:
-        print_ansi('#ansi[All cases passed.](green|bold)')
-    raise SystemExit(int(fails != 0))
+        print_ansi('#ansi[All executed cases passed.](green|bold)')
+    raise SystemExit(int(bool(fails)))
 
 
 if __name__ == '__main__':

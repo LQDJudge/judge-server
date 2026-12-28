@@ -337,9 +337,7 @@ class BatchedTestCase(BaseTestCase):
         #   "min": score = min(case_fractions) × batch_points.
         score_type = config.raw_config.get('score_type', 'sum')
         if score_type not in ('sum', 'min'):
-            raise InvalidInitException(
-                f'unknown score_type {score_type!r} — must be sum or min'
-            )
+            raise InvalidInitException(f'unknown score_type {score_type!r} — must be sum or min')
         self.score_type: str = score_type
         if any(isinstance(case, BatchedTestCase) for case in self.batched_cases):
             raise InvalidInitException('nested batches')

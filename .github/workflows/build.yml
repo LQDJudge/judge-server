@@ -101,7 +101,10 @@ jobs:
 
           chmod o+w .
 
-          curl --location -o scratch-run.zip $(curl -s https://api.github.com/repos/VNOI-Admin/scratch-run/releases/latest | grep -o -m 1 "https://github\.com.*.*linux_amd64\.zip")
+          # Avoid seven unauthenticated GitHub API lookups for the latest release.
+          curl -fsSL --retry 3 -o scratch-run.zip \
+            https://github.com/VNOI-Admin/scratch-run/releases/download/0.1.7/scratch-run_0.1.7_linux_amd64.zip
+          echo 'e4eac2d97021c2ca8cdfb8b3001306c830614a6b6966c30cc901442441896185  scratch-run.zip' | sha256sum -c -
           unzip scratch-run.zip
           mv scratch-run /usr/bin/scratch-run
 

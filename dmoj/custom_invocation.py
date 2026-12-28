@@ -282,7 +282,9 @@ def run_process(executor, raw, *, limits, cancel_event=None):
                     else (
                         'EXIT_ZERO'
                         if process.returncode == 0
-                        else 'SIGNALLED' if process.returncode < 0 else 'EXIT_NONZERO'
+                        else 'SIGNALLED'
+                        if process.returncode < 0
+                        else 'EXIT_NONZERO'
                     )
                 )
             )

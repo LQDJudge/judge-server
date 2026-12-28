@@ -59,6 +59,7 @@ class Executor(CompiledExecutor):
         with open(self._file('src', 'main.rs'), 'wb') as f:
             f.write(source_code)
 
+        self.write_auxiliary_files('src')
         with open(self._file('Cargo.toml'), 'wb') as f:
             f.write(CARGO_TOML)
 

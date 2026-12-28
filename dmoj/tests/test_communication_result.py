@@ -37,6 +37,17 @@ class CommunicationResultTests(unittest.TestCase):
             self.assertEqual(self.grader.check_result(self.case, self.result), 'checker-result')
         checker.assert_called_once_with(self.case, self.result)
 
+    def test_cms_score_is_not_compared_to_answer_with_either_standard_checker_spelling(self):
+        score = CheckerResult(True, 4)
+        with patch('dmoj.graders.communication.contrib_modules') as modules, patch(
+            'dmoj.graders.standard.StandardGrader.check_result'
+        ) as checker:
+            modules.__getitem__.return_value.ContribModule.parse_return_code.return_value = score
+            for config in ('standard', {'name': 'standard'}):
+                self.case.config = {'checker': config, 'out': '1.out'}
+                self.assertIs(self.grader.check_result(self.case, self.result), score)
+        checker.assert_not_called()
+
     def test_manager_rejection_does_not_run_custom_checker(self):
         self.case.config['checker'] = 'custom'
         rejected = CheckerResult(False, 0)

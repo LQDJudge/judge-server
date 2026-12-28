@@ -1,9 +1,10 @@
 import subprocess
-from typing import List
+from typing import Dict, List
 
 from dmoj.cptbox import TracedPopen
 from dmoj.cptbox.filesystem_policies import ExactFile, FilesystemAccessRule
 from dmoj.error import CompileError, InternalError
+from dmoj.executors.NODEJS import Executor as NodeExecutor
 from dmoj.executors.script_executor import ScriptExecutor
 from dmoj.result import Result
 from dmoj.utils.helper_files import download_source_code
@@ -15,7 +16,8 @@ class Executor(ScriptExecutor):
     command = 'scratch-run'
     nproc = -1
     address_grace = 1048576
-    syscalls = ['eventfd2', 'statx']
+    # scratch-run bundles Node.js.
+    syscalls = NodeExecutor.syscalls
     check_time = 10  # 10 seconds
     check_memory = 262144  # 256MB of RAM
     test_program = """\
@@ -25,6 +27,12 @@ https://raw.githubusercontent.com/VNOI-Admin/judge-server/master/asset/scratch_t
     def __init__(self, problem_id: str, source_code: bytes, **kwargs) -> None:
         super().__init__(problem_id, source_code, **kwargs)
         self.meta = kwargs.get('meta', {})
+
+    def get_env(self) -> Dict[str, str]:
+        env = super().get_env()
+        assert self._dir is not None
+        env.setdefault('HOME', self._dir)
+        return env
 
     def get_fs(self) -> List[FilesystemAccessRule]:
         return super().get_fs() + [ExactFile('/etc/ssl/openssl.cnf'), ExactFile(self.runtime_dict['scratch-run'])]
@@ -64,7 +72,9 @@ https://raw.githubusercontent.com/VNOI-Admin/judge-server/master/asset/scratch_t
             if proc.returncode == 1 and b'Not a valid Scratch file' in stderr:
                 raise CompileError(stderr)
             else:
-                raise InternalError('Unknown error while validating Scratch file')
+                raise InternalError(
+                    f'Scratch validation failed (exit {proc.returncode}, fault {proc.protection_fault})'
+                )
 
     def create_files(self, problem_id: str, source_code: bytes, *args, **kwargs) -> None:
         if problem_id == self.test_name or self.meta.get('file-only', False):

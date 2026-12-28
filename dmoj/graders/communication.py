@@ -4,7 +4,6 @@ import stat
 import subprocess
 import tempfile
 import threading
-import uuid
 from typing import List, Optional, TYPE_CHECKING, Tuple
 
 from dmoj.checkers import CheckerOutput
@@ -12,15 +11,13 @@ from dmoj.contrib import contrib_modules
 from dmoj.cptbox import TracedPopen
 from dmoj.cptbox.filesystem_policies import ExactFile
 from dmoj.error import InternalError
-from dmoj.executors import executors
 from dmoj.executors.base_executor import BaseExecutor
-from dmoj.graders.base import SIGNATURE_GRADER_LANGUAGES
 from dmoj.graders.standard import StandardGrader
 from dmoj.judgeenv import env, get_problem_root
 from dmoj.problem import Problem, TestCase
 from dmoj.result import Result
 from dmoj.utils.helper_files import compile_with_auxiliary_files, parse_helper_file_error
-from dmoj.utils.unicode import utf8bytes, utf8text
+from dmoj.utils.unicode import utf8text
 
 if TYPE_CHECKING:
     from dmoj.judge import JudgeWorker
@@ -111,8 +108,14 @@ class CommunicationGrader(StandardGrader):
 
         # Preserve manager failures even when they cause contestant EOF/RTE.
         if self.contrib_type == 'cms' and self._manager_proc.returncode:
-            parse_helper_file_error(self._manager_proc, self._manager_binary, 'manager', self._manager_stderr,
-                                    self._manager_time_limit, self._manager_memory_limit)
+            parse_helper_file_error(
+                self._manager_proc,
+                self._manager_binary,
+                'manager',
+                self._manager_stderr,
+                self._manager_time_limit,
+                self._manager_memory_limit,
+            )
         parsed = contrib_modules[self.contrib_type].ContribModule.parse_return_code(
             self._manager_proc,
             self._manager_binary,
@@ -126,9 +129,16 @@ class CommunicationGrader(StandardGrader):
         )
         if result.result_flag:
             return False
-        if parsed.passed and (case.config['checker'] or 'standard') != 'standard':
-            return super().check_result(case, result)
-        return parsed
+        # Exit-code managers can emit an answer for a separate checker.
+        # The site emits both 'standard' and {name: standard}. A CMS manager
+        # instead emits its score, which must not be compared to an answer.
+        checker = case.config['checker']
+        if not parsed.passed or not checker:
+            return parsed
+        name = checker if isinstance(checker, str) else checker['name']
+        if name == 'standard' and (self.contrib_type != 'default' or not case.config['out']):
+            return parsed
+        return super().check_result(case, result)
 
     def _open_user_fifos(self, i: int) -> Tuple[int, int, bool]:
         """Open the (stdin, stdout) FIFO fds for user process ``i``.
@@ -336,49 +346,7 @@ class CommunicationGrader(StandardGrader):
         if 'signature' not in self.problem.config.communication:
             return super()._generate_binary()
 
-        cpp_siggraders = SIGNATURE_GRADER_LANGUAGES['cpp']
-        java_siggraders = SIGNATURE_GRADER_LANGUAGES['java']
-
-        if self.language in cpp_siggraders:
-            aux_sources = {}
-            signature_data = self.problem.config.communication.signature
-
-            entry_point = self.problem.problem_data[signature_data['entry']]
-            header = self.problem.problem_data[signature_data['header']]
-
-            submission_prefix = '#include "%s"\n' % signature_data['header']
-            if not signature_data.get('allow_main', False):
-                submission_prefix += '#define main main_%s\n' % uuid.uuid4().hex
-
-            aux_sources[self.problem.id + '_submission'] = utf8bytes(submission_prefix) + self.source
-
-            aux_sources[signature_data['header']] = header
-            entry = entry_point
-            return executors[self.language].Executor(
-                self.problem.id,
-                entry,
-                storage_namespace=self.problem.storage_namespace,
-                aux_sources=aux_sources,
-                defines=['-DSIGNATURE_GRADER'],
-            )
-        elif self.language in java_siggraders:
-            aux_sources = {}
-            handler_data = self.problem.config.communication.signature['java']
-
-            entry_point = self.problem.problem_data[handler_data['entry']]
-
-            if not self.problem.config.communication.signature.get('allow_main', False):
-                entry = entry_point
-                aux_sources[self.problem.id + '_submission'] = self.source
-            else:
-                entry = self.source
-                aux_sources[self.problem.id + '_lib'] = entry_point
-
-            return executors[self.language].Executor(
-                self.problem.id, entry, storage_namespace=self.problem.storage_namespace, aux_sources=aux_sources
-            )
-        else:
-            raise InternalError('no valid runtime for signature grading %s found' % self.language)
+        return self._generate_signature_binary(self.problem.config.communication.signature)
 
     def _generate_manager_binary(self) -> BaseExecutor:
         files = self.handler_data.manager.files

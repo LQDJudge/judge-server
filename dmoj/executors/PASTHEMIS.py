@@ -11,4 +11,15 @@ class Executor(PASExecutor):
         command = self.get_command()
         assert command is not None
         assert self._code is not None
-        return [command, '-Fe/dev/stderr', '-dTHEMIS', '-O2', '-XS', '-Sg', '-Cs66060288', *self.flags, self._code]
+        return [
+            command,
+            '-Fe/dev/stderr',
+            '-dTHEMIS',
+            '-O2',
+            '-XS',
+            '-Sg',
+            '-Cs66060288',
+            *self.flags,
+            *self.get_output_flags(),
+            self._code,
+        ]

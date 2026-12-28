@@ -110,9 +110,7 @@ class BridgedCheckerTest(unittest.TestCase):
         case.problem.time_limit = 1.5
         case.input_data_io.return_value.to_path.return_value = __file__
 
-        with mock.patch(
-            'dmoj.checkers.bridged.get_problem_root', return_value='/tmp'
-        ), mock.patch(
+        with mock.patch('dmoj.checkers.bridged.get_problem_root', return_value='/tmp'), mock.patch(
             'dmoj.checkers.bridged.compile_with_auxiliary_files',
             return_value=MockExecutor(),
         ), mock.patch(

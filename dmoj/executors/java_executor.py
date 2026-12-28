@@ -256,8 +256,11 @@ class JavaExecutor(SingleDigitVersionMixin, CompiledExecutor):
 
 class JavacExecutor(JavaExecutor):
     def create_files(self, problem_id: str, source_code: bytes, *args, **kwargs) -> None:
-        super().create_files(problem_id, source_code, *args, **kwargs)
-        self.source_paths = []
+        if self.bundle:
+            self.source_dict = {self.bundle.entrypoint: self.source, **self.bundle.auxiliary}
+        else:
+            super().create_files(problem_id, source_code, *args, **kwargs)
+        self.source_paths: List[str] = []
         for name, source in self.source_dict.items():
             # This step is necessary because of Unicode classnames
             try:
@@ -266,6 +269,8 @@ class JavacExecutor(JavaExecutor):
                 raise CompileError('Your UTF-8 is bad, and you should feel bad')
             class_name = find_class(source)
             file_name = self._file(f'{class_name}.java')
+            if file_name in self.source_paths:
+                raise CompileError('Duplicate public class name in signature grader')
             try:
                 with open(file_name, 'wb') as fo:
                     fo.write(utf8bytes(source))
@@ -278,7 +283,8 @@ class JavacExecutor(JavaExecutor):
             self.source_paths.append(file_name)
 
             # This is the entry file, we should save its class name
-            if name == problem_id + '.' + self.ext:
+            if name == (self.bundle.entrypoint if self.bundle else problem_id + '.' + self.ext):
+                self._code = file_name
                 self._class_name = class_name
 
     def get_compile_args(self) -> List[str]:

@@ -1,0 +1,1 @@
+exports.transform = () => 'wrong';

@@ -65,9 +65,7 @@ def validate_problem_cases(problem_id: str) -> Generator[Tuple[str, dict], None,
 
     filenames = [os.path.abspath(os.path.join(problem_root, name)) for name in filenames]
     try:
-        executor = compile_with_auxiliary_files(
-            None, filenames, lang=language, compiler_time_limit=compiler_time_limit
-        )
+        executor = compile_with_auxiliary_files(None, filenames, lang=language, compiler_time_limit=compiler_time_limit)
     except CompileError as compilation_error:
         yield ('compile-error', {'error': compilation_error.message.rstrip()})
         return
@@ -130,8 +128,7 @@ def validate_problem_cases(problem_id: str) -> Generator[Tuple[str, dict], None,
 
             executor.populate_result(proc_error, result, process)
             feedback = (
-                utf8text({'stdout': proc_output, 'stderr': proc_error}[read_feedback_from].rstrip())
-                or result.feedback
+                utf8text({'stdout': proc_output, 'stderr': proc_error}[read_feedback_from].rstrip()) or result.feedback
             )
             code = result.readable_codes()[0]
             if code == 'AC':
@@ -141,18 +138,24 @@ def validate_problem_cases(problem_id: str) -> Generator[Tuple[str, dict], None,
             if result.result_flag:
                 failed_count += 1
 
-            yield ('case', {
-                'case': case_number,
-                'batch': batch_number,
-                'status': status,
-                'feedback': feedback or '',
-            })
+            yield (
+                'case',
+                {
+                    'case': case_number,
+                    'batch': batch_number,
+                    'status': status,
+                    'feedback': feedback or '',
+                },
+            )
 
-    yield ('end', {
-        'passed': failed_count == 0,
-        'total': total_cases,
-        'failed': failed_count,
-    })
+    yield (
+        'end',
+        {
+            'passed': failed_count == 0,
+            'total': total_cases,
+            'failed': failed_count,
+        },
+    )
 
 
 class ValidateCommand(Command):

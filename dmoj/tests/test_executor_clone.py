@@ -16,11 +16,16 @@ class FakeExecutor(BaseExecutor):
 
     # Matches CompiledExecutor, which the mixed-in fakes below also inherit.
     _executable: Optional[str] = None
+    _code: Optional[str] = None
 
     def __init__(self, tempdir: str) -> None:
         self._tempdir = tempdir
         self._dir = tempfile.mkdtemp(dir=tempdir)
-        self._executable = os.path.join(self._dir, 'submission')
+        os.mkdir(os.path.join(self._dir, 'bin'))
+        self._executable = os.path.join(self._dir, 'bin', 'submission')
+        self._code = os.path.join(self._dir, 'main.py')
+        with open(self._code, 'w') as f:
+            f.write('source')
         with open(self._executable, 'w') as f:
             f.write('artifact')
 
@@ -39,8 +44,12 @@ class ExecutorCloneTest(unittest.TestCase):
 
         self.assertNotEqual(clone._dir, original._dir)
         # Cached absolute paths follow the copy.
-        self.assertEqual(clone._executable, os.path.join(clone._dir, 'submission'))
+        self.assertEqual(clone._executable, os.path.join(clone._dir, 'bin', 'submission'))
         self.assertTrue(os.path.exists(clone._executable))
+        self.assertEqual(clone._code, os.path.join(clone._dir, 'main.py'))
+        assert clone._code is not None
+        with open(clone._code) as f:
+            self.assertEqual(f.read(), 'source')
 
     def test_cleanup_does_not_touch_the_other_copy(self):
         original = FakeExecutor(self.tempdir)

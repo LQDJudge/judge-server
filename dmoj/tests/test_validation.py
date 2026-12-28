@@ -40,10 +40,11 @@ class ValidationTest(unittest.TestCase):
         self.assert_validation_error('Problem interactive01 not found')
 
     def test_missing_validator_reports_error_and_releases_judge(self):
-        with (
-            mock.patch('dmoj.commands.validate.get_problem_root', return_value='/problems/interactive01'),
-            mock.patch('dmoj.commands.validate.ProblemDataManager'),
-            mock.patch('dmoj.commands.validate.ProblemConfig', return_value=mock.Mock(validator=None)),
+        with mock.patch.multiple(
+            'dmoj.commands.validate',
+            get_problem_root=mock.Mock(return_value='/problems/interactive01'),
+            ProblemDataManager=mock.DEFAULT,
+            ProblemConfig=mock.Mock(return_value=mock.Mock(validator=None)),
         ):
             self.run_validation()
 
@@ -52,11 +53,12 @@ class ValidationTest(unittest.TestCase):
     def test_unsupported_language_reports_error_and_releases_judge(self):
         config = mock.MagicMock()
         config.__getitem__.return_value = {'language': 'unsupported'}
-        with (
-            mock.patch('dmoj.commands.validate.get_problem_root', return_value='/problems/interactive01'),
-            mock.patch('dmoj.commands.validate.ProblemDataManager'),
-            mock.patch('dmoj.commands.validate.ProblemConfig', return_value=config),
-            mock.patch('dmoj.commands.validate.all_executors', {}),
+        with mock.patch.multiple(
+            'dmoj.commands.validate',
+            get_problem_root=mock.Mock(return_value='/problems/interactive01'),
+            ProblemDataManager=mock.DEFAULT,
+            ProblemConfig=mock.Mock(return_value=config),
+            all_executors={},
         ):
             self.run_validation()
 

@@ -22,11 +22,15 @@ end.
 """
     flags: List[str] = []
 
+    def get_output_flags(self) -> List[str]:
+        # The compiler normally names the executable after the entry source.
+        return ['-o' + self.get_compiled_file()] if self.bundle else []
+
     def get_compile_args(self) -> List[str]:
         command = self.get_command()
         assert command is not None
         assert self._code is not None
-        return [command, '-Fe/dev/stderr', '-O2', *self.flags, self._code]
+        return [command, '-Fe/dev/stderr', '-O2', *self.flags, *self.get_output_flags(), self._code]
 
     def get_compile_output(self, process: TracedPopen) -> bytes:
         output = super().get_compile_output(process)

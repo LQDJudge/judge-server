@@ -23,16 +23,25 @@ def _binary_auc(y_true, y_score):
     return (wins + 0.5 * ties) / (len(pos) * len(neg))
 
 
-def check(process_output: bytes, judge_output: bytes, point_value: float,
-          has_header: bool = True, id_column: str = 'id', label_column: str = 'y',
-          pretest_fraction: float = 1.0,
-          pretests_only: bool = False,
-          **kwargs) -> CheckerResult:
+def check(
+    process_output: bytes,
+    judge_output: bytes,
+    point_value: float,
+    has_header: bool = True,
+    id_column: str = 'id',
+    label_column: str = 'y',
+    pretest_fraction: float = 1.0,
+    pretests_only: bool = False,
+    **kwargs,
+) -> CheckerResult:
     try:
         effective = pretest_fraction if pretests_only else 1.0
         j_raw, s_raw, total, _ = aligned_pairs(
-            judge_output, process_output,
-            has_header=has_header, id_column=id_column, label_column=label_column,
+            judge_output,
+            process_output,
+            has_header=has_header,
+            id_column=id_column,
+            label_column=label_column,
             pretest_fraction=effective,
         )
         if total == 0:
@@ -40,8 +49,10 @@ def check(process_output: bytes, judge_output: bytes, point_value: float,
         y_true = [int(v) if v in ('0', '1') else None for v in j_raw]
         y_score = []
         for v in s_raw:
-            try: y_score.append(float(v) if v is not None else None)
-            except (TypeError, ValueError): y_score.append(None)
+            try:
+                y_score.append(float(v) if v is not None else None)
+            except (TypeError, ValueError):
+                y_score.append(None)
         auc = _binary_auc(y_true, y_score)
         return CheckerResult(auc >= 1.0 - 1e-9, point_value * auc, feedback=feedback('AUC', auc, effective))
     except Exception as e:

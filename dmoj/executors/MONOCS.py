@@ -23,7 +23,8 @@ class test {
         command = self.get_command()
         assert command is not None
         assert self._code is not None
-        return [command, self._code, '-r:System.Numerics.dll', f'-out:{self.get_compiled_file()}']
+        sources = list(self.bundle.auxiliary) if self.bundle else []
+        return [command, self._code, *sources, '-r:System.Numerics.dll', f'-out:{self.get_compiled_file()}']
 
     @classmethod
     def get_versionable_commands(cls) -> List[Tuple[str, str]]:

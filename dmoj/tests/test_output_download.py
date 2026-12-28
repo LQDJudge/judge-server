@@ -4,7 +4,7 @@ import unittest
 from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
-from zipfile import ZipFile, ZIP_LZMA
+from zipfile import ZIP_LZMA, ZipFile
 
 import requests
 
@@ -24,7 +24,7 @@ class OutputDownloadTests(unittest.TestCase):
         response = self.response([b'\x00\xff', b'\r\n'])
         with patch('dmoj.utils.helper_files.requests.get', return_value=response) as get:
             self.assertEqual(download_source_code('http://localhost/example.zip', 1), b'\x00\xff\r\n')
-        self.assertEqual(get.call_args.kwargs['timeout'], (5, 15))
+        self.assertEqual(get.call_args[1]['timeout'], (5, 15))
         response.close.assert_called_once()
 
     def test_header_and_stream_limits_close_connection(self):

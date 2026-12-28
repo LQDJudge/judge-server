@@ -1,14 +1,13 @@
 import json
 import os
 import re
+from typing import Dict
 from zipfile import ZipFile
 
 from dmoj.error import CompileError
 from dmoj.executors.script_executor import ScriptExecutor
 from dmoj.utils.helper_files import download_source_code
 from dmoj.utils.unicode import utf8bytes, utf8text
-
-from typing import Dict
 
 
 class Executor(ScriptExecutor):
@@ -30,8 +29,8 @@ class Executor(ScriptExecutor):
     ]
     address_grace = 1048576
     # test_program = "https://raw.githubusercontent.com/LQDJudge/judge-server/master/asset/scratch_test_program.sb3"
-    test_program = ""
-    item_filename: Dict[str, str] = {}
+    test_program = ''
+    item_filename: Dict[str, str]
 
     @classmethod
     def get_command(cls):
@@ -70,8 +69,9 @@ class Executor(ScriptExecutor):
             self.create_files_from_json(source_code)
 
     def create_files_from_json(self, source_code):
-        if not self._home:
-            return
+        if not self.get_command():
+            raise CompileError('Scratch runtime is not configured')
+        self.item_filename = {}
         try:
             source_json = json.loads(utf8bytes(source_code))
             self.dfs_json(source_json)

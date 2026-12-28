@@ -17,6 +17,7 @@ from dmoj.cptbox.utils import MmapableIO
 from dmoj.error import InternalError
 from dmoj.judgeenv import env, skip_self_test
 from dmoj.result import Result
+from dmoj.source_bundle import SourceBundle
 from dmoj.utils import setbufsize_path
 from dmoj.utils.ansi import print_ansi
 from dmoj.utils.error import print_protection_fault
@@ -142,12 +143,16 @@ class BaseExecutor(metaclass=ExecutorMeta):
         dest_dir: Optional[str] = None,
         hints: Optional[List[str]] = None,
         unbuffered: bool = False,
+        bundle: Optional[SourceBundle] = None,
         **kwargs,
     ) -> None:
         self._tempdir = dest_dir or env.tempdir
         self._dir = None
         self.problem = problem_id
         self.source = source_code
+        self.bundle = bundle
+        if bundle is not None:
+            self.source_filename_format = bundle.entrypoint
         self.storage_namespace = '' if storage_namespace is None else storage_namespace
         self._hints = hints or []
         self.unbuffered = unbuffered
@@ -157,6 +162,12 @@ class BaseExecutor(metaclass=ExecutorMeta):
             if not hasattr(self, arg):
                 raise TypeError(f'Unexpected keyword argument: {arg}')
             setattr(self, arg, value)
+
+    def write_auxiliary_files(self, *directory: str) -> None:
+        if self.bundle:
+            for name, source in self.bundle.auxiliary.items():
+                with open(self._file(*directory, name), 'xb') as f:
+                    f.write(source)
 
     def cleanup(self) -> None:
         if not hasattr(self, '_dir'):
@@ -196,7 +207,15 @@ class BaseExecutor(metaclass=ExecutorMeta):
         old_dir = self._dir
         new_dir = tempfile.mkdtemp(dir=self._tempdir)
         try:
-            shutil.copytree(old_dir, new_dir, dirs_exist_ok=True)
+            # Keep the private directory reserved by mkdtemp. Python 3.7
+            # cannot copytree directly into an existing destination.
+            with os.scandir(old_dir) as entries:
+                for entry in entries:
+                    dest = os.path.join(new_dir, entry.name)
+                    if entry.is_dir():
+                        shutil.copytree(entry.path, dest)
+                    else:
+                        shutil.copy2(entry.path, dest)
             clone = copy.copy(self)
             clone._dir = new_dir
         except Exception:

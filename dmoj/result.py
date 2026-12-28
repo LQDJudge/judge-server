@@ -26,6 +26,11 @@ def preview_text(data: Optional[str], max_bytes: int = TESTCASE_PREVIEW_MAX_BYTE
 
 
 class Result:
+    # Only set when a preview was captured. Missing attributes trigger the
+    # static file fallback, while empty bytes represent an empty preview.
+    input_preview: bytes
+    output_preview: bytes
+
     AC = 0
     WA = 1 << 0
     RTE = 1 << 1

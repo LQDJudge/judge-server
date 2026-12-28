@@ -77,7 +77,7 @@ class PacketManager:
         self._lock = threading.RLock()
         self._batch = 0
         self._testcase_queue_lock = threading.Lock()
-        self._testcase_queue: List[Tuple[int, Result]] = []
+        self._testcase_queue: List[Tuple[int, Result, str, str]] = []
 
         # Exponential backoff: starting at 4 seconds, max 60 seconds.
         # If it fails to connect for something like 7 hours, it could RecursionError.
@@ -192,12 +192,11 @@ class PacketManager:
     PREVIEW_MAX_BYTES = TESTCASE_PREVIEW_MAX_BYTES
 
     @classmethod
-    def _get_result_preview(cls, result, field):
-        preview_attr = 'input_preview' if field == 'input' else 'output_preview'
-        missing = object()
-        data = getattr(result, preview_attr, missing)
-        if data is not missing:
-            return preview_bytes(data, cls.PREVIEW_MAX_BYTES) if data else ''
+    def _get_result_preview(cls, result: Result, field: str) -> str:
+        if field == 'input' and hasattr(result, 'input_preview'):
+            return preview_bytes(result.input_preview, cls.PREVIEW_MAX_BYTES)
+        if field == 'output' and hasattr(result, 'output_preview'):
+            return preview_bytes(result.output_preview, cls.PREVIEW_MAX_BYTES)
 
         try:
             filename = result.case.config['in'] if field == 'input' else result.case.config['out']
@@ -442,11 +441,13 @@ class PacketManager:
         self._send_packet({'name': 'submission-acknowledged', 'submission-id': sub_id})
 
     def validate_begin_packet(self, validate_id: str, total_cases: int):
-        self._send_packet({
-            'name': 'validate-begin',
-            'validate-id': validate_id,
-            'total-cases': total_cases,
-        })
+        self._send_packet(
+            {
+                'name': 'validate-begin',
+                'validate-id': validate_id,
+                'total-cases': total_cases,
+            }
+        )
 
     def test_statistics_result_packet(self, request_id, result):
         self._send_packet({'name': 'test-statistics-result', 'request-id': request_id, 'result': result})
@@ -455,27 +456,33 @@ class PacketManager:
         self._send_packet({'name': 'custom-invocation-result', 'request-id': request_id, 'result': result})
 
     def validate_case_packet(self, validate_id: str, case: int, batch: Optional[int], status: str, feedback: str):
-        self._send_packet({
-            'name': 'validate-case',
-            'validate-id': validate_id,
-            'case': case,
-            'batch': batch,
-            'status': status,
-            'feedback': feedback,
-        })
+        self._send_packet(
+            {
+                'name': 'validate-case',
+                'validate-id': validate_id,
+                'case': case,
+                'batch': batch,
+                'status': status,
+                'feedback': feedback,
+            }
+        )
 
     def validate_end_packet(self, validate_id: str, passed: bool, total: int, failed: int):
-        self._send_packet({
-            'name': 'validate-end',
-            'validate-id': validate_id,
-            'passed': passed,
-            'total': total,
-            'failed': failed,
-        })
+        self._send_packet(
+            {
+                'name': 'validate-end',
+                'validate-id': validate_id,
+                'passed': passed,
+                'total': total,
+                'failed': failed,
+            }
+        )
 
     def validate_error_packet(self, validate_id: str, error: str):
-        self._send_packet({
-            'name': 'validate-error',
-            'validate-id': validate_id,
-            'error': error,
-        })
+        self._send_packet(
+            {
+                'name': 'validate-error',
+                'validate-id': validate_id,
+                'error': error,
+            }
+        )

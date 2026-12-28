@@ -33,6 +33,12 @@ SIGNATURE_GRADER_LANGUAGES = {
     ),
     'java': ('JAVA', 'JAVA8', 'JAVA9', 'JAVA10', 'JAVA11', 'JAVA15', 'JAVA17'),
     'python': ('PY2', 'PY3', 'PYPY', 'PYPY3'),
+    'go': ('GO',),
+    'javascript': ('NODEJS',),
+    'csharp': ('MONOCS',),
+    'kotlin': ('KOTLIN',),
+    'rust': ('RUST',),
+    'pascal': ('PAS', 'PASTHEMIS'),
 }
 
 

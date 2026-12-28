@@ -43,6 +43,8 @@ class _CompiledExecutorMeta(ExecutorMeta):
         # Before writing sources to disk, check if we have this executor in our cache.
         if is_cached:
             cache_key_material = utf8bytes(obj.__class__.__name__ + obj.__module__) + obj.get_binary_cache_key()
+            if obj.bundle:
+                cache_key_material += obj.bundle.cache_key()
             cache_key = hashlib.sha384(cache_key_material).hexdigest()
 
             cache_file_path = os.path.join(tmpdir, cache_key + '.txt')
@@ -95,6 +97,7 @@ class CompiledExecutor(BaseExecutor, metaclass=_CompiledExecutorMeta):
         self._code = self._file(self.source_filename_format.format(problem_id=problem_id, ext=self.ext))
         with open(self._code, 'wb') as fo:
             fo.write(utf8bytes(source_code))
+        self.write_auxiliary_files()
 
         for path in self.compiler_required_dirs:
             path = os.path.expanduser(path)

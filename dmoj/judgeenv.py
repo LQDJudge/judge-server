@@ -5,14 +5,13 @@ import os
 import ssl
 import tempfile
 from collections import defaultdict
-from fnmatch import fnmatch, fnmatchcase
+from fnmatch import fnmatchcase
 from operator import itemgetter
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
 import yaml
 
 from dmoj.config import ConfigNode
-from dmoj.utils import pyyaml_patch  # noqa: F401, imported for side effect
 from dmoj.utils.ansi import print_ansi
 from dmoj.utils.glob_ext import find_glob_root
 from dmoj.utils.unicode import utf8bytes, utf8text
@@ -87,12 +86,13 @@ class StorageNamespaceCache:
 
     def __str__(self) -> str:
         return (
-            f"StorageNamespaceCache(\n"
-            f"  problem_root_cache: {self.problem_root_cache},\n"
-            f"  problem_roots_cache: {self.problem_roots_cache},\n"
-            f"  supported_problems_cache: {self.supported_problems_cache}\n"
-            f")"
+            f'StorageNamespaceCache(\n'
+            f'  problem_root_cache: {self.problem_root_cache},\n'
+            f'  problem_roots_cache: {self.problem_roots_cache},\n'
+            f'  supported_problems_cache: {self.supported_problems_cache}\n'
+            f')'
         )
+
 
 _storage_namespace_cache: Dict[Optional[str], StorageNamespaceCache] = defaultdict(StorageNamespaceCache)
 

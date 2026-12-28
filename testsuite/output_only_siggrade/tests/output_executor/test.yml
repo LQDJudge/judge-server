@@ -1,5 +1,6 @@
 language: OUTPUT
 time: 2
 memory: 65536
-source: link.txt
+source: ../../../output_only/tests/output_executor/output.zip
+serve_source: true
 expect: AC

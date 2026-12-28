@@ -1,5 +1,6 @@
 communication:
-  type: cms
+  # The manager writes the answer. The separate checker scores it.
+  type: default
   manager:
     files: manager.cpp
   num_processes: 2
@@ -7,3 +8,4 @@ checker:
   name: standard
 test_cases:
   - { in: 1.in, out: 1.out }
+  - { in: 1.in, out: 1.out, checker: standard }

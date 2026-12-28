@@ -1,0 +1,5 @@
+language: KOTLIN
+time: 4
+memory: 262144
+source: sigtest.kt
+expect: AC
