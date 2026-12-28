@@ -15,14 +15,14 @@ from operator import itemgetter
 from typing import Any, Callable, Dict, Generator, List, NamedTuple, Optional, Set, Tuple, Union
 
 from dmoj import packet
-from dmoj.custom_invocation import run_custom_invocation, valid_request_id, validate_request
-from dmoj.test_statistics import run_test_statistics, validate_request as validate_statistics_request
 from dmoj.control import JudgeControlRequestHandler
+from dmoj.custom_invocation import run_custom_invocation, valid_request_id, validate_request
 from dmoj.error import CompileError
 from dmoj.judgeenv import env, get_supported_problems_and_mtimes, startup_warnings
 from dmoj.monitor import Monitor
 from dmoj.problem import BaseTestCase, BatchedTestCase, Problem, TestCase
 from dmoj.result import Result, TESTCASE_PREVIEW_MAX_BYTES
+from dmoj.test_statistics import run_test_statistics, validate_request as validate_statistics_request
 from dmoj.utils import builtin_int_patch
 from dmoj.utils.ansi import ansi_style, print_ansi, strip_ansi
 from dmoj.utils.unicode import unicode_stdout_stderr, utf8bytes, utf8text
@@ -388,11 +388,7 @@ class Judge:
     def begin_validation(self, validate_id: str, problem_id: str, report=logger.info) -> None:
         self._grading_lock.acquire()
 
-        report(
-            ansi_style(
-                'Start validating #ansi[%s](yellow) [%s]...' % (problem_id, validate_id)
-            )
-        )
+        report(ansi_style('Start validating #ansi[%s](yellow) [%s]...' % (problem_id, validate_id)))
 
         self._current_validate_id = validate_id
         thread = threading.Thread(
@@ -416,25 +412,28 @@ class Judge:
                     self.packet_manager.validate_begin_packet(validate_id, data['total_cases'])
                 elif event_type == 'case':
                     self.packet_manager.validate_case_packet(
-                        validate_id, data['case'], data['batch'],
-                        data['status'], data['feedback'],
+                        validate_id,
+                        data['case'],
+                        data['batch'],
+                        data['status'],
+                        data['feedback'],
                     )
                 elif event_type == 'end':
                     self.packet_manager.validate_end_packet(
-                        validate_id, data['passed'], data['total'], data['failed'],
+                        validate_id,
+                        data['passed'],
+                        data['total'],
+                        data['failed'],
                     )
                 elif event_type == 'skip':
                     # Every remote validation needs a terminal packet to release the bridge reservation.
                     self.packet_manager.validate_error_packet(validate_id, data['reason'])
                 elif event_type in ('error', 'compile-error'):
                     self.packet_manager.validate_error_packet(
-                        validate_id, data.get('error', 'Unknown error'),
+                        validate_id,
+                        data.get('error', 'Unknown error'),
                     )
-            report(
-                ansi_style(
-                    'Done validating #ansi[%s](yellow) [%s].\n' % (problem_id, validate_id)
-                )
-            )
+            report(ansi_style('Done validating #ansi[%s](yellow) [%s].\n' % (problem_id, validate_id)))
         except Exception:
             logger.exception('Unhandled exception during validation')
             try:

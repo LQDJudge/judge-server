@@ -23,11 +23,9 @@ from dmoj.utils.unicode import utf8text
 log = logging.getLogger('dmoj.security')
 open_write_flags = [os.O_WRONLY, os.O_RDWR, os.O_TRUNC, os.O_CREAT, os.O_EXCL]
 
-try:
+# O_TMPFILE is only available on some platforms.
+if hasattr(os, 'O_TMPFILE'):
     open_write_flags.append(os.O_TMPFILE)
-except AttributeError:
-    # This may not exist on FreeBSD, so we ignore.
-    pass
 
 
 class FilesystemSyscallKind(Enum):

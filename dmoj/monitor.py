@@ -4,7 +4,7 @@ from threading import Event, Thread
 from urllib.request import urlopen
 
 from dmoj import judgeenv
-from dmoj.judgeenv import get_problem_watches, startup_warnings, CACHE_FILE_NAME
+from dmoj.judgeenv import CACHE_FILE_NAME, get_problem_watches, startup_warnings
 from dmoj.utils.ansi import print_ansi
 from dmoj.utils.glob_ext import find_glob_root
 

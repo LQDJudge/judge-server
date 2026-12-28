@@ -1,7 +1,7 @@
 cython
 pylru
 pygments
-pyyaml
+pyyaml>=6.0
 requests
 setproctitle
 termcolor

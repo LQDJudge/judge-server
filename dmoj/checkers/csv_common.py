@@ -107,8 +107,10 @@ def aligned_pairs(judge_blob: bytes, sub_blob: bytes, **kwargs) -> Tuple[list, l
     """
     Returns (judge_labels, sub_labels, total, missing_in_sub).
     """
-    judge_kwargs = dict(kwargs); judge_kwargs['_filter_ids'] = True
-    sub_kwargs = dict(kwargs); sub_kwargs['_filter_ids'] = False
+    judge_kwargs = dict(kwargs)
+    judge_kwargs['_filter_ids'] = True
+    sub_kwargs = dict(kwargs)
+    sub_kwargs['_filter_ids'] = False
     judge = parse_csv(judge_blob, **judge_kwargs)
     sub = parse_csv(sub_blob, **sub_kwargs)
     judge_labels, sub_labels = [], []

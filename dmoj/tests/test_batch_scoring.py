@@ -82,18 +82,14 @@ class TestMinFractionComputation(unittest.TestCase):
         return fractions, min_fraction * batch_total
 
     def test_all_correct_full_score(self):
-        fractions, score = self._compute_batch_score(
-            [(5.0, 5.0), (5.0, 5.0)], batch_total=10.0
-        )
+        fractions, score = self._compute_batch_score([(5.0, 5.0), (5.0, 5.0)], batch_total=10.0)
         self.assertAlmostEqual(score, 10.0)
         self.assertAlmostEqual(fractions[0], 1.0)
         self.assertAlmostEqual(fractions[1], 1.0)
 
     def test_one_wa_zero_batch_score(self):
         # Case 1 WA → min=0 → batch gets 0, but case 2 keeps its own score
-        fractions, score = self._compute_batch_score(
-            [(0.0, 5.0), (5.0, 5.0)], batch_total=10.0
-        )
+        fractions, score = self._compute_batch_score([(0.0, 5.0), (5.0, 5.0)], batch_total=10.0)
         self.assertAlmostEqual(score, 0.0)
         self.assertAlmostEqual(fractions[0], 0.0)
         self.assertAlmostEqual(fractions[1], 1.0)  # case 2 score preserved
@@ -102,9 +98,7 @@ class TestMinFractionComputation(unittest.TestCase):
         # fractions: [1.0, 0.5, 1.0] → min=0.5 → batch=5.0
         # but each case keeps its own fraction for display
         cp = 10 / 3
-        fractions, score = self._compute_batch_score(
-            [(cp, cp), (cp * 0.5, cp), (cp, cp)], batch_total=10.0
-        )
+        fractions, score = self._compute_batch_score([(cp, cp), (cp * 0.5, cp), (cp, cp)], batch_total=10.0)
         self.assertAlmostEqual(score, 5.0, places=5)
         self.assertAlmostEqual(fractions[0], 1.0, places=5)
         self.assertAlmostEqual(fractions[1], 0.5, places=5)  # shows real score
@@ -113,9 +107,7 @@ class TestMinFractionComputation(unittest.TestCase):
     def test_multiple_partials_min_wins(self):
         # fractions: [0.8, 0.3, 0.9] → min=0.3 → batch=3.0
         cp = 10 / 3
-        fractions, score = self._compute_batch_score(
-            [(cp * 0.8, cp), (cp * 0.3, cp), (cp * 0.9, cp)], batch_total=10.0
-        )
+        fractions, score = self._compute_batch_score([(cp * 0.8, cp), (cp * 0.3, cp), (cp * 0.9, cp)], batch_total=10.0)
         self.assertAlmostEqual(score, 3.0, places=5)
         self.assertAlmostEqual(fractions[0], 0.8, places=5)
         self.assertAlmostEqual(fractions[1], 0.3, places=5)
@@ -127,9 +119,7 @@ class TestMinFractionComputation(unittest.TestCase):
 
     def test_zero_max_case_treated_as_zero_fraction(self):
         # case with max=0 contributes fraction 0 (pretest/sentinel with 0 pts)
-        fractions, score = self._compute_batch_score(
-            [(0.0, 0.0), (10.0, 10.0)], batch_total=10.0
-        )
+        fractions, score = self._compute_batch_score([(0.0, 0.0), (10.0, 10.0)], batch_total=10.0)
         self.assertAlmostEqual(score, 0.0)
         self.assertAlmostEqual(fractions[0], 0.0)
         self.assertAlmostEqual(fractions[1], 1.0)
@@ -162,7 +152,6 @@ class TestSumFractionLogic(unittest.TestCase):
     """Verify sum-mode math (existing behaviour, unchanged)."""
 
     def test_equal_weights_all_correct(self):
-        case_pts = [10 / 3, 10 / 3, 10 / 3]
         earned = [10 / 3, 10 / 3, 10 / 3]
         total = sum(earned)
         self.assertAlmostEqual(total, 10.0, places=5)
@@ -210,21 +199,25 @@ class TestMinBatchShortCircuit(unittest.TestCase):
         return out
 
     def test_no_short_circuit_when_all_pass(self):
-        outcomes = self._simulate_min_batch([
-            (Result.AC, 5.0, 5.0),
-            (Result.AC, 5.0, 5.0),
-            (Result.AC, 5.0, 5.0),
-        ])
+        outcomes = self._simulate_min_batch(
+            [
+                (Result.AC, 5.0, 5.0),
+                (Result.AC, 5.0, 5.0),
+                (Result.AC, 5.0, 5.0),
+            ]
+        )
         self.assertTrue(all(graded for graded, _, _ in outcomes))
 
     def test_short_circuits_after_zero_fraction_wa(self):
         # Case 2 gets WA with 0 points → cases 3, 4 should be skipped.
-        outcomes = self._simulate_min_batch([
-            (Result.AC, 5.0, 5.0),
-            (Result.WA, 0.0, 5.0),
-            (Result.AC, 5.0, 5.0),
-            (Result.AC, 5.0, 5.0),
-        ])
+        outcomes = self._simulate_min_batch(
+            [
+                (Result.AC, 5.0, 5.0),
+                (Result.WA, 0.0, 5.0),
+                (Result.AC, 5.0, 5.0),
+                (Result.AC, 5.0, 5.0),
+            ]
+        )
         graded_mask = [graded for graded, _, _ in outcomes]
         self.assertEqual(graded_mask, [True, True, False, False])
         # The triggering case keeps its WA flag and 0 points.
@@ -238,30 +231,36 @@ class TestMinBatchShortCircuit(unittest.TestCase):
         # A custom checker returning partial credit (WA flag + nonzero points)
         # must not trigger short-circuit — min can still be informed by later cases
         # and the per-case display value is meaningful.
-        outcomes = self._simulate_min_batch([
-            (Result.AC, 5.0, 5.0),
-            (Result.WA, 2.5, 5.0),   # partial credit
-            (Result.AC, 5.0, 5.0),
-        ])
+        outcomes = self._simulate_min_batch(
+            [
+                (Result.AC, 5.0, 5.0),
+                (Result.WA, 2.5, 5.0),  # partial credit
+                (Result.AC, 5.0, 5.0),
+            ]
+        )
         self.assertTrue(all(graded for graded, _, _ in outcomes))
 
     def test_short_circuit_triggered_by_first_case(self):
-        outcomes = self._simulate_min_batch([
-            (Result.WA, 0.0, 5.0),
-            (Result.AC, 5.0, 5.0),
-            (Result.AC, 5.0, 5.0),
-        ])
+        outcomes = self._simulate_min_batch(
+            [
+                (Result.WA, 0.0, 5.0),
+                (Result.AC, 5.0, 5.0),
+                (Result.AC, 5.0, 5.0),
+            ]
+        )
         graded_mask = [graded for graded, _, _ in outcomes]
         self.assertEqual(graded_mask, [True, False, False])
 
     def test_min_fraction_with_short_circuited_cases_is_zero(self):
         # The downstream controller computes min(earned / max). SC'd cases
         # contribute earned=0, so min stays 0 — batch correctly awards 0pts.
-        outcomes = self._simulate_min_batch([
-            (Result.AC, 5.0, 5.0),
-            (Result.WA, 0.0, 5.0),
-            (Result.AC, 5.0, 5.0),
-        ])
+        outcomes = self._simulate_min_batch(
+            [
+                (Result.AC, 5.0, 5.0),
+                (Result.WA, 0.0, 5.0),
+                (Result.AC, 5.0, 5.0),
+            ]
+        )
         case_pairs = [(earned, 5.0) for _, _, earned in outcomes]
         fractions = [e / m if m else 0.0 for e, m in case_pairs]
         self.assertEqual(min(fractions), 0.0)

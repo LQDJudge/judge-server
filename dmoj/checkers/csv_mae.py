@@ -3,21 +3,32 @@ from dmoj.result import CheckerResult
 
 
 def _to_float(x):
-    try: return float(x)
-    except (TypeError, ValueError): return None
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return None
 
 
-def check(process_output: bytes, judge_output: bytes, point_value: float,
-          has_header: bool = True, id_column: str = 'id', label_column: str = 'y',
-          pretest_fraction: float = 1.0,
-          pretests_only: bool = False,
-          baseline=None,
-          **kwargs) -> CheckerResult:
+def check(
+    process_output: bytes,
+    judge_output: bytes,
+    point_value: float,
+    has_header: bool = True,
+    id_column: str = 'id',
+    label_column: str = 'y',
+    pretest_fraction: float = 1.0,
+    pretests_only: bool = False,
+    baseline=None,
+    **kwargs,
+) -> CheckerResult:
     try:
         effective = pretest_fraction if pretests_only else 1.0
         j, s, total, _ = aligned_pairs(
-            judge_output, process_output,
-            has_header=has_header, id_column=id_column, label_column=label_column,
+            judge_output,
+            process_output,
+            has_header=has_header,
+            id_column=id_column,
+            label_column=label_column,
             pretest_fraction=effective,
         )
         if total == 0:
@@ -26,9 +37,11 @@ def check(process_output: bytes, judge_output: bytes, point_value: float,
         n = 0
         for a, b in zip(j, s):
             af = _to_float(a)
-            if af is None: continue
+            if af is None:
+                continue
             bf = _to_float(b) if b is not None else None
-            if bf is None: bf = af + 1e9
+            if bf is None:
+                bf = af + 1e9
             absum += abs(af - bf)
             n += 1
         if n == 0:

@@ -4,7 +4,7 @@ import unittest
 from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
-from zipfile import ZipFile, ZIP_LZMA
+from zipfile import ZIP_LZMA, ZipFile
 
 import requests
 

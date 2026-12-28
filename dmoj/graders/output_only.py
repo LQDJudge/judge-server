@@ -1,7 +1,7 @@
 import time
 from io import BytesIO
 from typing import TYPE_CHECKING
-from zipfile import BadZipFile, ZipFile, ZIP_LZMA
+from zipfile import BadZipFile, ZIP_LZMA, ZipFile
 
 from dmoj.error import CompileError
 from dmoj.executors import executors

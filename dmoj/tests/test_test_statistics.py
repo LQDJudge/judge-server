@@ -153,7 +153,7 @@ class StatisticsSandboxTests(unittest.TestCase):
         self.assertEqual([row['batch'] for row in result['cases']], [None, 1])
 
     def test_host_files_answers_and_network_are_not_accessible(self):
-        source = '''import json, socket
+        source = """import json, socket
 result = {}
 for name, path in [('answer', %r), ('host', '/etc/shadow')]:
     try:
@@ -167,7 +167,9 @@ try:
 except OSError:
     result['network'] = False
 print(json.dumps(result))
-''' % str(self.root / 'answer-secret')
+""" % str(
+            self.root / 'answer-secret'
+        )
         result = run_test_statistics(request(source))
         self.assertEqual(result['status'], 'completed', result)
         self.assertEqual(result['cases'][0]['metrics'], {'answer': False, 'host': False, 'network': False})
