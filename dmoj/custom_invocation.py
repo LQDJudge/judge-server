@@ -22,7 +22,6 @@ PROTOCOL = 1
 MAX_SOURCE = 256 * 1024
 MAX_INPUT = 1024 * 1024
 OUTPUT = 65536
-RUNTIMES = frozenset(('C', 'C11', 'C23', 'CPP03', 'CPP11', 'CPP14', 'CPP17', 'CPP20', 'CPP23', 'PY3', 'JAVA', 'JAVA8'))
 DEFAULT_LIMITS = {'cpu_seconds': 3, 'wall_seconds': 9, 'memory_kib': 262144, 'output_bytes': OUTPUT}
 COMPILER_SECONDS = 20
 
@@ -35,7 +34,10 @@ def validate_request(request):
     if not isinstance(request, dict) or request.keys() - {'language', 'source', 'stdin', 'stdin_b64', 'limits'}:
         raise ValueError('Unsupported invocation fields')
     language, source = request.get('language'), request.get('source')
-    if not isinstance(language, str) or language not in RUNTIMES:
+    # The grading registry selects the executor. Upload adapters consume URLs, not source.
+    if not isinstance(language, str) or not re.fullmatch('[A-Z0-9]{1,64}', language):
+        raise ValueError('Invalid invocation language')
+    if language in ('OUTPUT', 'SCAT', 'SCRATCH'):
         raise ValueError('Unsupported invocation language')
     if not isinstance(source, str) or not source or len(source) > MAX_SOURCE:
         raise ValueError('Invalid invocation source')
@@ -115,29 +117,40 @@ def sandbox_executor(runtime, cancel_event=None):
         raise InternalError('Requested sandbox runtime unavailable')
     module = executors.executors[runtime]
     base_executor = import_module('dmoj.executors.base_executor').BaseExecutor
-    java = runtime in ('JAVA', 'JAVA8')
+    java = import_module('dmoj.executors.java_executor')
+    jvm = issubclass(module.Executor, java.JavaExecutor)
+    javac = issubclass(module.Executor, java.JavacExecutor)
 
     class InvocationExecutor(module.Executor):
-        address_grace = 2097152 if java else module.Executor.address_grace
-        data_grace = 524288 if java else module.Executor.data_grace
+        # Script executors use their module name for runtime configuration.
+        __module__ = module.Executor.__module__
+        compiler_time_limit = COMPILER_SECONDS
+        address_grace = 2097152 if jvm else module.Executor.address_grace
+        data_grace = 524288 if jvm else module.Executor.data_grace
 
         def _load_extra_fs(self):
             return []
 
         def get_compile_env(self):
-            return {'PATH': '/usr/bin:/bin', 'LANG': 'C.UTF-8', 'LC_ALL': 'C.UTF-8'}
+            env = {'PATH': '/usr/bin:/bin', 'LANG': 'C.UTF-8', 'LC_ALL': 'C.UTF-8'}
+            # Some executors return the entire host environment. Keep only compiler settings.
+            settings = super().get_compile_env() or {}
+            for name in ('CGO_ENABLED', 'GOCACHE', 'GOPATH', 'JAVA_HOME', 'TERM'):
+                if name in settings:
+                    env[name] = settings[name]
+            return env
 
         def get_compile_popen_kwargs(self):
             return {
                 **super().get_compile_popen_kwargs(),
-                'memory': 3145728 if java else 1048576,
+                'memory': 3145728 if jvm else 1048576,
                 'wall_time': COMPILER_SECONDS,
             }
 
         def create_compile_process(self, args):
             if cancel_event is not None and cancel_event.is_set():
                 raise InterruptedError('Sandbox execution cancelled')
-            if java:
+            if javac:
                 args = [
                     args[0],
                     '-J-Xmx256m',
@@ -198,7 +211,7 @@ def sandbox_executor(runtime, cancel_event=None):
 
         def get_cmdline(self, **kwargs):
             arguments = super().get_cmdline(**kwargs)
-            if java:
+            if jvm:
                 arguments = ['-Xss2m' if value == '-Xss128m' else value for value in arguments]
                 arguments[1:1] = [
                     '-XX:CompressedClassSpaceSize=64m',
@@ -212,7 +225,7 @@ def sandbox_executor(runtime, cancel_event=None):
         def launch(self, *args, **kwargs):
             if cancel_event is not None and cancel_event.is_set():
                 raise InterruptedError('Sandbox execution cancelled')
-            if java:
+            if jvm:
                 kwargs['orig_memory'] = min(65536, kwargs['memory'] // 2)
                 process = base_executor.launch(self, *args, **kwargs)
             else:
@@ -282,9 +295,7 @@ def run_process(executor, raw, *, limits, cancel_event=None):
                     else (
                         'EXIT_ZERO'
                         if process.returncode == 0
-                        else 'SIGNALLED'
-                        if process.returncode < 0
-                        else 'EXIT_NONZERO'
+                        else 'SIGNALLED' if process.returncode < 0 else 'EXIT_NONZERO'
                     )
                 )
             )
@@ -302,13 +313,7 @@ def run_custom_invocation(request, cancel_event=None):
         return {**result, 'status': 'UNAVAILABLE'}
     executor = None
     try:
-        executor = sandbox_executor(language, cancel_event)(
-            'custom_invocation',
-            code,
-            compiler_time_limit=COMPILER_SECONDS,
-            fs=[],
-            cached=False,
-        )
+        executor = sandbox_executor(language, cancel_event)('custom_invocation', code)
         captured = run_process(executor, raw, limits=limits, cancel_event=cancel_event)
         result.update(captured.record())
         result.update(

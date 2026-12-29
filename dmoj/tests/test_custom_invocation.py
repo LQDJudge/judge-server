@@ -21,8 +21,6 @@ from dmoj.custom_invocation import (
     valid_request_id,
     validate_request,
 )
-from dmoj.executors import C11, CPP17, JAVA, PY3
-from dmoj.judge import Judge
 from dmoj.judgeenv import env
 from dmoj.packet import PacketManager
 
@@ -57,6 +55,9 @@ class InvocationSchemaTests(unittest.TestCase):
             {},
             self.request(language='OUTPUT'),
             self.request(language='SCAT'),
+            self.request(language='SCRATCH'),
+            self.request(language='../PY3'),
+            self.request(language=''),
             self.request(language=['PY3']),
             self.request(source=None),
             self.request(stdin=[]),
@@ -96,6 +97,22 @@ class InvocationSchemaTests(unittest.TestCase):
             self.assertFalse(valid_request_id(value))
         self.assertTrue(valid_request_id('job_123-abc'))
 
+    def test_new_grading_runtime_needs_no_invocation_registration(self):
+        request = self.request(language='NEW')
+        with patch.dict(executors.executors, {}, clear=True), patch.object(
+            custom_invocation, 'sandbox_executor'
+        ) as factory, patch.object(custom_invocation, 'run_process') as run:
+            self.assertEqual(run_custom_invocation(request)['status'], 'UNAVAILABLE')
+            factory.assert_not_called()
+
+            executors.executors['NEW'] = Mock()
+            process = SimpleNamespace(returncode=0, execution_time=0.01, max_memory=512)
+            run.return_value = custom_invocation.CapturedExecution(process, b'hello', b'', 'EXIT_ZERO')
+            result = run_custom_invocation(request)
+            self.assertEqual((result['status'], result['stdout']), ('EXIT_ZERO', 'hello'))
+            factory.assert_called_once_with('NEW', None)
+            factory.return_value.assert_called_once_with('custom_invocation', b'print(input())')
+
     def test_unavailable_and_pre_cancelled_do_not_compile(self):
         with patch.dict(executors.executors, {}, clear=True):
             self.assertEqual(run_custom_invocation(self.request())['status'], 'UNAVAILABLE')
@@ -106,6 +123,8 @@ class InvocationSchemaTests(unittest.TestCase):
 
 class InvocationTransportTests(unittest.TestCase):
     def judge(self):
+        from dmoj.judge import Judge
+
         judge = Judge.__new__(Judge)
         judge._grading_lock = threading.Lock()
         judge._current_invocation_id = None
@@ -184,8 +203,12 @@ class InvocationTransportTests(unittest.TestCase):
 @unittest.skipUnless(os.environ.get('DMOJ_REVIEW_SANDBOX_TESTS') == '1', 'Requires native sandbox')
 class InvocationSandboxTests(unittest.TestCase):
     def setUp(self):
+        from dmoj.executors import AWK, C11, CPP17, JAVA, PY3, PYPY3
+
         for patcher in (
-            patch.dict(executors.executors, PY3=PY3, CPP17=CPP17, C11=C11, JAVA=JAVA),
+            patch.dict(executors.executors, PY3=PY3, CPP17=CPP17, C11=C11, JAVA=JAVA, PYPY3=PYPY3, AWK=AWK),
+            patch.object(PYPY3.Executor, 'runtime_dict', {'pypy3': '/usr/bin/pypy3'}),
+            patch.object(AWK.Executor, 'runtime_dict', {'awk': '/usr/bin/awk'}),
             patch.object(PY3.Executor, 'runtime_dict', {'python3': '/usr/bin/python3'}),
             patch.object(CPP17.Executor, 'runtime_dict', {'g++17': '/usr/bin/g++'}),
             patch.object(C11.Executor, 'runtime_dict', {'gcc11': '/usr/bin/gcc'}),
@@ -199,9 +222,11 @@ class InvocationSandboxTests(unittest.TestCase):
     def run_code(self, source, language='PY3', stdin='', **kwargs):
         return run_custom_invocation({'source': source, 'language': language, 'stdin': stdin, **kwargs})
 
-    def test_actual_python_c_cpp_java_stdin_stdout(self):
+    def test_grading_executors_stdin_stdout(self):
         for language, source in (
             ('PY3', 'print(2*int(input()))'),
+            ('PYPY3', 'import sys; assert sys.implementation.name == "pypy"; print(2*int(input()))'),
+            ('AWK', '{ print $1*2 }'),
             ('C11', '#include<stdio.h>\nint main(){int n;scanf("%d",&n);printf("%d",2*n);}'),
             ('CPP17', '#include<iostream>\nint main(){int n;std::cin>>n;std::cout<<2*n;}'),
             (
