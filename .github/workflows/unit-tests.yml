@@ -30,7 +30,7 @@ jobs:
       - name: Build native extensions and install test dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y libseccomp-dev default-jdk-headless
+          sudo apt-get install -y libseccomp-dev default-jdk-headless pypy3
           python -m pip install -e '.[test]'
       - name: Run judge tests including native sandbox cases
         env:
